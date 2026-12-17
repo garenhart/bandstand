@@ -7,15 +7,57 @@
 define :drum_mon do |token, inst, n, cfg|
   case token[1]  
     when "#{inst}_inst_groups"
-      init_osc_samples "/#{inst}_inst_v", n[0].to_sym, cfg
+      # A pane longer than one page carries an arrow at each end; tapping one
+      # turns the page instead of choosing. The group list is shared by all
+      # three drums, so its page is global.
+      if pane_arrow?(n[0])
+        set :sample_groups_page,
+            pane_step_page(get(:sample_groups_page) || 0, n[0], sample_group_pairs.length)
+        init_osc_sample_groups
+      else
+        set "#{inst}_browse_group".to_sym, n[0].to_sym
+        init_osc_samples "/#{inst}_inst_v", n[0].to_sym, cfg
+      end
+    when "#{inst}_inst_items"
+      sg = get("#{inst}_browse_group".to_sym) ||
+           sample_group(cfg['drums'][inst]['sample']).to_sym
+      if pane_arrow?(n[0])
+        pairs = sample_items(sg).map { |i| [i['label'], i['id']] }
+        page = pane_step_page(get("#{inst}_items_page".to_sym) || 0, n[0], pairs.length)
+        set "#{inst}_items_page".to_sym, page
+        publish_pane "/#{inst}_inst_items_v", "/#{inst}_inst_items", pairs, page,
+                     item_of_ref(sg, cfg['drums'][inst]['sample'])
+      else
+        clips = sample_clips(sg, n[0])
+        unless clips.empty?
+          set "#{inst}_browse_item".to_sym, n[0].to_s
+          set "#{inst}_inst_page".to_sym, 0
+          publish_pane "/#{inst}_inst_v", "/#{inst}_inst", clips, 0,
+                       cfg['drums'][inst]['sample']
+        end
+      end
     when "#{inst}_inst"
-      init_drum_component cfg, inst, "sample", n[0].to_sym
+      if pane_arrow?(n[0])
+        pairs = inst_pane_pairs(inst, cfg)
+        page = pane_step_page(get("#{inst}_inst_page".to_sym) || 0, n[0], pairs.length)
+        set "#{inst}_inst_page".to_sym, page
+        publish_pane "/#{inst}_inst_v", "/#{inst}_inst", pairs, page,
+                     cfg['drums'][inst]['sample']
+      else
+        v = n[0].to_sym
+        # Warm first: init_drum_component publishes the new sample to the live
+        # loop via Time State, so anything not resident by then plays late.
+        warm_sample v, cfg['drums'][inst]['random']
+        init_drum_component cfg, inst, "sample", v
+      end
     when "#{inst}_inst_prev"
       prev_f = prev_fav cfg, inst
+      warm_sample prev_f, cfg['drums'][inst]['random'] if prev_f
       init_drum_component cfg, inst, "sample", prev_f if prev_f            
       osc_ctrl "/#{inst}_inst", (cfg['drums'][inst]['sample'])
     when "#{inst}_inst_next"
       next_f = next_fav cfg, inst
+      warm_sample next_f, cfg['drums'][inst]['random'] if next_f
       init_drum_component cfg, inst, "sample", next_f if next_f      
       osc_ctrl "/#{inst}_inst", (cfg['drums'][inst]['sample'])   
     when "#{inst}_pitch_shift"
@@ -25,7 +67,11 @@ define :drum_mon do |token, inst, n, cfg|
     when "#{inst}_range"
       init_drum_component cfg, inst, "range", n
     when "#{inst}_random"
-      init_drum_component cfg, inst, "random", n[0]==1.0
+      random_on = n[0]==1.0
+      # random is what sets onset: pick in play_drum, so onsets become needed
+      # the moment it goes on. Force the aubio run here instead of mid-beat.
+      warm_sample cfg['drums'][inst]['sample'], true if random_on
+      init_drum_component cfg, inst, "random", random_on
     when "#{inst}_reverse"
       init_drum_component cfg, inst, "reverse", n[0]==1.0
     when "#{inst}_on"

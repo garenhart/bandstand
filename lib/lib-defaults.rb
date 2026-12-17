@@ -13,6 +13,11 @@ define :ensure_defaults do |data|
         node = path.reduce(data) { |h, k| h[k] }
         node['adsr'] ||= default_adsr.dup
         node['fx'] ||= default_fx.map(&:dup)
+        # Resolve the sample reference once, here on the load path. play_drum
+        # then reads '_path' with the same single hash lookup it previously
+        # used for 'sample', so nothing is added to the audio thread.
+        # Only the drum nodes carry 'sample'; solo/bass/chord are skipped.
+        node['_path'] = cfg_sample_path(node['sample']) if node['sample']
     end
     data
 end

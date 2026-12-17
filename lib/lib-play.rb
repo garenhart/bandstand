@@ -76,7 +76,11 @@ define :play_drum do |drum, cfg|
             opts[:start] = rt_drum['reverse'] ? rt_drum['range'][1] : rt_drum['range'][0]
             opts[:finish] = rt_drum['reverse'] ? rt_drum['range'][0] : rt_drum['range'][1]
           end
-          sample rt_drum['sample'], **opts
+          # '_path' is the pre-resolved form of 'sample' (absolute path for a
+          # custom sample, symbol for a built-in), computed on the load/UI path
+          # by ensure_defaults / init_drum_component. Same hash lookup as
+          # before -- no concat, no branch, no allocation added per beat.
+          sample rt_drum['_path'], **opts
         end
 
         animate_drum_at anim_ip, anim_port, drum, amp, (beat_on ? 1 : 0), (rt_drum['on'] ? 1 : 0) if rt_drum['animate']

@@ -27,14 +27,15 @@ Libraries are loaded in `osc_monitor.rb` in dependency order. This matters — d
 1. `lib-util.rb` — string/ring utilities
 2. `lib-io.rb` — `initJSON`, `writeJSON`
 3. `lib-fav.rb` — favorites/sample management
-4. `lib-fx.rb` — `fx_chain()` effects processing
-5. `lib-init.rb` — config initialization and state management
-6. `lib-osc-animation.rb` — Processing communication via `osc_anim`
-7. `lib-play.rb` — core playback engine (drums, bass, chord, solo)
-8. `lib-osc.rb` — OSC handlers for Open Stage Control
-9. `lib-dyn-live_loop.rb` — `runLoop` / `stopLoop`
-10. `lib-chord-gen.rb` — chord generation
-11. `lib-mon.rb` — monitors/live loops entry point
+4. `lib-sample.rb` — custom sample warm-up (`warm_sample`, `warm_drum_samples`)
+5. `lib-fx.rb` — `fx_chain()` effects processing
+6. `lib-init.rb` — config initialization and state management
+7. `lib-osc-animation.rb` — Processing communication via `osc_anim`
+8. `lib-play.rb` — core playback engine (drums, bass, chord, solo)
+9. `lib-osc.rb` — OSC handlers for Open Stage Control
+10. `lib-dyn-live_loop.rb` — `runLoop` / `stopLoop`
+11. `lib-chord-gen.rb` — chord generation
+12. `lib-mon.rb` — monitors/live loops entry point
 
 ## Configuration System
 

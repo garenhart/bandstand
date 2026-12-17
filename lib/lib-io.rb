@@ -66,6 +66,10 @@ end
 define :compact_json do |obj, indent=0|
     sp = "  " * indent
     if obj.is_a?(Hash)
+      # Keys beginning with "_" are derived at load time (e.g. '_path', the
+      # resolved absolute sample path) and are machine-specific -- strip them
+      # so saved configs stay portable.
+      obj = obj.reject { |k, _| k.to_s.start_with?("_") }
       return "{}" if obj.empty?
       entries = obj.map { |k, v| "#{sp}  #{k.to_json}: #{compact_json(v, indent + 1)}" }
       "{\n#{entries.join(",\n")}\n#{sp}}"

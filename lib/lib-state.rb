@@ -14,9 +14,12 @@ define :parse_addr do |path|
   end
 end
 
-# get the sample group name from a sample name (first substring before "_")
+# get the sample group name from a sample reference.
+# Built-in: the first substring before "_" ("drum_cymbal_closed" -> "drum").
+# Custom: the pack/folder the file sits in, so the UI group selector can
+# round-trip it ("loc-fma/one_shots/Beach_x.wav" -> "loc-fma/one_shots").
 define :sample_group do |s|
-  s.split("_").first
+  custom_sample?(s) ? File.dirname(s.to_s) : s.to_s.split("_").first
 end
 
 # Time State chord
@@ -164,6 +167,7 @@ end
 # sets specific drum configuration component
 define :init_drum_component do |cfg, d, c, v|
   cfg['drums'][d][c] = v
+  cfg['drums'][d]['_path'] = cfg_sample_path(v) if c == 'sample'
   init_time_state_drums cfg
   (osc_ctrl "/#{d}_fav", inst_fav?(cfg, d, v) ? 1 : 0) if c == 'sample'
 end

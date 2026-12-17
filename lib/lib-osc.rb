@@ -26,14 +26,214 @@ define :init_osc_synths do
   osc_ctrl "/synths", "{#{build_json_choices(synth_names)}}"
 end
 
-# populates osc variable with the list of SPi sample group names
+# ---------------------------------------------------------------------------
+# Custom sample packs are browsed in two or three levels:
+#     pack/folder  ->  [ source recording ]  ->  clip
+#
+# Since every pane sends one page at a time (see pane_window in lib-util.rb),
+# the payload no longer depends on how long the list is, and the old reason for
+# the middle level -- osc_send is UDP, so a dropdown caps near 64KB, and the
+# FMA pack's 4096 one-shots came to ~245KB flat -- no longer applies. What is
+# left is the tapping: 4096 clips is 128 pages, so folders over pane_flat_max
+# keep their source-recording level to narrow the choice first, while smaller
+# folders like the 128 excerpts are browsed as one flat list and skip it.
+#
+# scripts/index_samples.py builds the grouping ahead of time, so nothing here
+# globs a 4000-file directory mid-set.
+# ---------------------------------------------------------------------------
+
+# Loads <smp_path>/<pack>/index.json, or nil when the pack has no index.
+# Held in a Ruby global rather than Time State: the parsed index is a few MB
+# and Time State would copy it on every get. UI path only, never a live loop.
+define :sample_index do |pack|
+  $bandstand_index ||= {}
+  unless $bandstand_index.key?(pack)
+    path = get(:smp_path) + pack.to_s + "/index.json"
+    $bandstand_index[pack] = File.exist?(path) ? (readJSON(path) rescue nil) : nil
+  end
+  $bandstand_index[pack]
+end
+
+# Forgets cached indexes, for after re-running scripts/index_samples.py.
+define :reload_sample_index do
+  $bandstand_index = {}
+  $bandstand_packs = nil
+  init_osc_sample_groups
+end
+
+# Prefers the manifest's 'short' label: the group pane is only ~165px wide, so
+# "Free Music Archive: excerpts" was clipped at both ends. 'name' stays the
+# full title, since that is what attribution export will need.
+define :pack_name do |pack|
+  $bandstand_packs ||= ((readJSON(get(:ss_path) + "sample_packs.json")['packs'] rescue nil) || {})
+  entry = $bandstand_packs[pack.to_s]
+  (entry && (entry['short'] || entry['name'])) || pack.to_s
+end
+
+# Every directory under the samples root -- each is a candidate pack.
+define :installed_packs do
+  root = get(:smp_path)
+  return [] unless File.directory?(root)
+  Dir.entries(root).sort.reject { |e| e.start_with?(".") }
+     .select { |e| File.directory?(File.join(root, e)) }
+end
+
+# Splits a custom group value into [pack, folder]; folder is "" at pack root.
+define :split_group do |sg|
+  parts = sg.to_s.split("/", 2)
+  [parts[0], parts[1] || ""]
+end
+
+# The items (source recordings) of a pack folder, straight from the index.
+define :sample_items do |sg|
+  pack, folder = split_group(sg)
+  idx = sample_index(pack)
+  return [] unless idx && idx['folders'] && idx['folders'][folder]
+  idx['folders'][folder]['items'] || []
+end
+
+# Clips held in a pack folder, straight from the index header.
+define :folder_clip_count do |sg|
+  pack, folder = split_group(sg)
+  idx = sample_index(pack)
+  return 0 unless idx && idx['folders'] && idx['folders'][folder]
+  idx['folders'][folder]['count'] || 0
+end
+
+# True when a folder is small enough to browse as one flat list, with no item
+# level in between. Unindexed packs answer false and fall back to the selected
+# sample alone, as before.
+define :folder_flat? do |sg|
+  n = folder_clip_count(sg)
+  n > 0 && n <= pane_flat_max
+end
+
+# Every clip in a pack folder as [label, config ref]. The label is qualified
+# with its source recording, since without an item level the bare "001 @ 0:02"
+# would say nothing about which recording it came from.
+define :sample_flat_clips do |sg|
+  pack, folder = split_group(sg)
+  prefix = folder.empty? ? pack : "#{pack}/#{folder}"
+  sample_items(sg).flat_map do |item|
+    item['clips'].map { |label, file| ["#{item['label']} #{label}", "#{prefix}/#{file}"] }
+  end
+end
+
+# Sends one page of a pane's choices, then restores the switch's selection.
+define :publish_pane do |var_path, ctrl_path, pairs, page, selected|
+  # Every pane publishes through here, so this is the one place that has to
+  # guarantee no two rows share a label -- see uniquify_labels. It runs on the
+  # whole list rather than the page, so an entry's label does not shift about
+  # as the pages turn.
+  pairs = uniquify_labels(pairs)
+  osc_ctrl var_path, build_pane_values(pane_window(pairs, page))
+  return unless ctrl_path && selected
+  # Only restore the selection when it is on the page just sent. A switch set
+  # to a value none of its entries carries falls back to index 0 -- which, on
+  # the _inst pane, is what put "0" in the modal button label. Off its page the
+  # switch shows nothing selected instead, which costs nothing: the arrows are
+  # the only entries there to act on.
+  i = pane_index_of(pairs, selected)
+  return unless i && pane_page_of(i, pairs.length) == page.to_i % pane_pages(pairs.length)
+  osc_ctrl ctrl_path, selected.to_s
+end
+
+# The full list behind a drum's sample pane, rebuilt from the group it is
+# browsing and, for a folder that keeps its item level, the item showing. An
+# arrow tap needs this: the switch only ever holds one page, so turning it
+# means re-deriving the whole list rather than reading it back from the UI.
+define :inst_pane_pairs do |drum, cfg|
+  sg = get("#{drum}_browse_group".to_sym) ||
+       sample_group(cfg['drums'][drum]['sample']).to_sym
+  if custom_sample?(sg)
+    return sample_flat_clips(sg) if folder_flat?(sg)
+    item = get("#{drum}_browse_item".to_sym) ||
+           item_of_ref(sg, cfg['drums'][drum]['sample'])
+    return sample_clips(sg, item)
+  end
+  sn = sg == :favorites ? sample_favorites("/#{drum}_inst_v", cfg) : sample_names(sg)
+  return [] if sn.nil?
+  sn.to_a.map { |r| [sample_label(r), r.to_s] }
+end
+
+# Index of the pair carrying a given value, or nil. Used to open a pane on the
+# page that already holds the current selection rather than on page 1.
+define :pane_index_of do |pairs, value|
+  return nil if value.nil?
+  v = value.to_s
+  pairs.to_a.index { |_, pv| pv.to_s == v }
+end
+
+# One item's clips as [label, full config ref] pairs, ready for the dropdown.
+define :sample_clips do |sg, item_id|
+  pack, folder = split_group(sg)
+  items = sample_items(sg)
+  item = items.find { |i| i['id'] == item_id.to_s } || items.first
+  return [] unless item
+  prefix = folder.empty? ? pack : "#{pack}/#{folder}"
+  item['clips'].map { |label, file| [label, "#{prefix}/#{file}"] }
+end
+
+# Which item holds a given sample reference, or nil if it is not in this folder.
+define :item_of_ref do |sg, ref|
+  file = File.basename(ref.to_s)
+  found = sample_items(sg).find { |i| i['clips'].any? { |c| c[1] == file } }
+  found && found['id']
+end
+
+# populates osc variable with the list of SPi sample group names,
+# followed by one entry per folder of each indexed custom pack
+# The group pane's entries as [label, value]. Built-in group labels keep the
+# capitalisation build_json_choices gave them, so their rows are unchanged.
+define :sample_group_pairs do
+  # .to_a first: sample_groups returns a ring, SPVector#map returns another
+  # ring, and a ring has no "<<" -- Sonic Pi reports that as "doesn't know a
+  # function called <<". Same for sample_names below.
+  pairs = sample_groups.to_a.map { |g| [split_and_capitalize(g.to_s, "_"), g.to_s] }
+  installed_packs.each do |pack|
+    idx = sample_index(pack)
+    next unless idx && idx['folders']
+    idx['folders'].each_key do |folder|
+      value = folder.empty? ? pack : "#{pack}/#{folder}"
+      label = folder.empty? ? pack_name(pack) : "#{pack_name(pack)}: #{folder}"
+      pairs << [label, value]
+    end
+  end
+  pairs << ["^heart Favorites", "favorites"]
+  pairs
+end
+
+# Unlike the item and sample panes, /sample_groups is a single variable shared
+# by all three drums, so its page is global too: turning it in one drum's modal
+# turns it in the others. Harmless while the list fits one page, which it does
+# until a good thirty folders are installed.
 define :init_osc_sample_groups do
-  osc_ctrl "/sample_groups", "{#{build_json_choices(sample_groups)}, \"^heart Favorites\": \"favorites\"}"
+  pairs = sample_group_pairs
+  publish_pane "/sample_groups", nil, pairs, (get(:sample_groups_page) || 0), nil
+end
+
+# Fills the item level and returns the item that should be shown selected:
+# the one holding the drum's current sample, else the folder's first.
+define :init_osc_sample_items do |drum, sg, current_ref|
+  items = sample_items(sg)
+  pairs = items.map { |i| [i['label'], i['id']] }
+  sel = item_of_ref(sg, current_ref) || (items.first && items.first['id'])
+  # Open on the page that already holds the current recording, not on page 1.
+  page = pane_page_of(pane_index_of(pairs, sel), pairs.length)
+  set "#{drum}_items_page".to_sym, page
+  # Which item the sample pane is showing, so an arrow there can rebuild it.
+  set "#{drum}_browse_item".to_sym, sel.to_s if sel
+  publish_pane "/#{drum}_inst_items_v", "/#{drum}_inst_items", pairs, page, sel
+  sel
+end
+
+# get the drum portion of an inst target string (e.g. "/kick_inst_v" -> "kick")
+define :drum_of_target do |target|
+  target.split("_")[0].split("/")[1]
 end
 
 define :sample_favorites do |target, cfg|
-  # get the drum portion of the target string (e.g. "/kick_inst_v" -> "kick")
-  d = target.split("_")[0].split("/")[1]
+  d = drum_of_target(target)
   # return the ring of favorite samples from cfg[drums][d][fav] if it exists
   return cfg['drums'][d]['fav'].map {|s| s.to_sym} if cfg['drums'][d]['fav'] != nil
 end
@@ -43,10 +243,40 @@ end
 define :init_osc_samples do |target, sg, cfg|
   return if target.nil? || sg.nil?
 
+  drum = drum_of_target(target)
+
+  if custom_sample?(sg)
+    current = cfg['drums'][drum]['sample']
+
+    if folder_flat?(sg)
+      # Small enough to browse whole: no item level, so clear it and let the
+      # switch collapse (a hidden widget takes no space in the modal).
+      osc_ctrl "/#{drum}_inst_items_v", "{}"
+      clips = sample_flat_clips(sg)
+    else
+      item = init_osc_sample_items(drum, sg, current)
+      clips = sample_clips(sg, item)
+    end
+
+    # Pack installed but not indexed: offer the selected sample on its own, so
+    # the switch still holds an entry matching its value. An empty list makes
+    # the switch fall back to 0, which propagates into the modal button label.
+    clips = [[sample_label(current), current.to_s]] if clips.empty?
+    page = pane_page_of(pane_index_of(clips, current), clips.length)
+    set "#{drum}_inst_page".to_sym, page
+    publish_pane target, "/#{drum}_inst", clips, page, current
+    return
+  end
+
+  # Built-in group or favourites: no item level either.
+  osc_ctrl "/#{drum}_inst_items_v", "{}"
   sn = sg == :favorites ? sample_favorites(target, cfg) : sample_names(sg)
   return if sn.nil?
 
-  osc_ctrl target, "{#{build_json_choices(sn, false)}}"
+  pairs = sn.to_a.map { |r| [sample_label(r), r.to_s] }
+  page = pane_page_of(pane_index_of(pairs, cfg['drums'][drum]['sample']), pairs.length)
+  set "#{drum}_inst_page".to_sym, page
+  publish_pane target, nil, pairs, page, nil
 end
 
 define :init_osc_keyboard do |tonic, mode|
@@ -96,6 +326,10 @@ define :init_osc_drum do |d, gr_ctrl, inst_ctrl, cfg|
   osc_ctrl "/#{d}_pitch_shift", cfg['drums'][d]['pitch_shift']
 
   osc_ctrl gr_ctrl, sample_gr
+  # The group the user is browsing can drift from the current sample's group,
+  # so the item handler cannot re-derive it. Remember it here and on every
+  # group change.
+  set "#{d}_browse_group".to_sym, sample_gr.to_sym
   init_osc_samples inst_ctrl + "_v", sample_gr.to_sym, cfg
   osc_ctrl inst_ctrl, (cfg['drums'][d]['sample'])
   osc_ctrl "/#{d}_fav", inst_fav?(cfg, d, cfg['drums'][d]['sample']) ? 1 : 0 # set fav button

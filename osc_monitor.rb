@@ -25,9 +25,17 @@ lib_path = get(:lib_path)
 # configuration folder path
 config_path = project_root + 'config/'
 
+# samples folder path. Custom sample packs are large and gitignored, so they
+# may live outside the project: set :smp_path in ~/.sonic-pi/config/init.rb to
+# override (an external drive, say). Defaults to <project>/samples/.
+smp_path = get(:smp_path) || project_root + 'samples/'
+smp_path += '/' unless smp_path.end_with?('/')
+set :smp_path, smp_path
+
 eval_file lib_path + 'lib-util.rb'
 eval_file lib_path + 'lib-io.rb'
 eval_file lib_path + 'lib-fav.rb'
+eval_file lib_path + 'lib-sample.rb'
 eval_file lib_path + 'lib-fx.rb'
 eval_file lib_path + 'lib-state.rb'
 eval_file lib_path + 'lib-osc-animation.rb'
@@ -72,6 +80,10 @@ osc_ctrl "/cfg_path", config_path # set the osc control path
 osc_ctrl "/open", cfg_def # set the osc control file name
 
 puts "cfg", cfg
+
+# Load custom sample buffers (and onsets, where a drum uses random) before the
+# live loops start, so the first beat of each is on time rather than late.
+warm_drum_samples cfg
 
 # use_random_seed 31
 # prog = [{tonic: :D, type: 'm7-5', invert: -1}, {tonic: :G, type: '7', invert: -1},{tonic: :C, type: 'mM7', invert: 1}]
@@ -163,6 +175,10 @@ live_loop :osc_monitor do
     chord_rec = false
     set :bass_rec, bass_rec
     set :chord_rec, chord_rec
+    # Warm before init_time_state: the loops keep playing the previous config
+    # for these few hundred ms, then switch to one whose samples are already
+    # resident. Warming after would hand them a cold config to play.
+    warm_drum_samples cfg
     # update time state FIRST for immediate tempo/state sync across threads
     init_time_state cfg
     # init osc controls twice to avoid blank instruments

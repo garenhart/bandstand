@@ -1,0 +1,124 @@
+{
+  "_comment": [
+    "Manifest of downloadable custom sample packs. The audio itself is NOT in",
+    "this repo (see .gitignore) -- this file records where to get it, so a",
+    "checkout plus `scripts/fetch_pack.py <id>` reproduces a working setup.",
+    "",
+    "Packs install to <project>/samples/<id>/, or wherever :smp_path points.",
+    "URLs and sizes verified 2026-12-15 by HTTP HEAD against the S3 host.",
+    "",
+    "rights: 'public-domain' means the collection's own use page carries an",
+    "explicit dedication, read and quoted. 'unverified' means the pack is on",
+    "the same site and the Citizen DJ guide's site-wide statement covers it,",
+    "but its individual use page has not been read -- check before relying",
+    "on it for anything published. Attribution is recommended, not required."
+  ],
+  "packs": {
+    "loc-fma": {
+      "name": "Free Music Archive",
+      "short": "FMA",
+      "source": "https://citizen-dj.labs.loc.gov/loc-fma/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_fma_wav.zip",
+      "bytes": 1293218719,
+      "rights": "public-domain",
+      "credit": "Citizen DJ, Free Music Archive archived website at the Library of Congress, Web Archives Division.",
+      "notes": "265 excerpts + 4096 one-shots. The default pack."
+    },
+    "loc-edison": {
+      "name": "Inventing Entertainment (Edison)",
+      "short": "Edison",
+      "source": "https://citizen-dj.labs.loc.gov/loc-edison/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_edison-company-motion-pictures-and-sound-recordings_wav.zip",
+      "bytes": 636374091,
+      "rights": "public-domain",
+      "credit": "Citizen DJ, Library of Congress, Motion Picture, Broadcasting, and Recorded Sound Division.",
+      "notes": "1890-1929 cylinders. Gritty and noisy -- good percussion source."
+    },
+    "loc-jukebox-blues": {
+      "name": "National Jukebox: Blues",
+      "short": "Blues",
+      "source": "https://citizen-dj.labs.loc.gov/loc-jukebox-blues/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_national-jukebox-blues_wav.zip",
+      "bytes": 1497589937,
+      "rights": "public-domain",
+      "credit": "Citizen DJ, Library of Congress, National Jukebox.",
+      "notes": "371 excerpts + 5942 one-shots. Use page carries a content warning about offensive historical material."
+    },
+    "loc-jukebox-jazz": {
+      "name": "National Jukebox: Jazz",
+      "short": "Jazz",
+      "source": "https://citizen-dj.labs.loc.gov/loc-jukebox-jazz/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_national-jukebox-jazz_wav.zip",
+      "bytes": 1920612580,
+      "rights": "unverified",
+      "credit": "Citizen DJ, Library of Congress, National Jukebox.",
+      "notes": "Largest of the Jukebox packs."
+    },
+    "loc-jukebox-folk-songs": {
+      "name": "National Jukebox: Folk Music",
+      "short": "Folk",
+      "source": "https://citizen-dj.labs.loc.gov/loc-jukebox-folk-songs/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_national-jukebox-folk-songs_wav.zip",
+      "bytes": 1219582463,
+      "rights": "unverified",
+      "credit": "Citizen DJ, Library of Congress, National Jukebox.",
+      "notes": "Slug differs from the display name."
+    },
+    "loc-jukebox-opera": {
+      "name": "National Jukebox: Opera",
+      "short": "Opera",
+      "source": "https://citizen-dj.labs.loc.gov/loc-jukebox-opera/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_national-jukebox-opera_wav.zip",
+      "bytes": 795399285,
+      "rights": "unverified",
+      "credit": "Citizen DJ, Library of Congress, National Jukebox."
+    },
+    "loc-jukebox-classical": {
+      "name": "National Jukebox: Classical Music",
+      "short": "Classical",
+      "source": "https://citizen-dj.labs.loc.gov/loc-jukebox-classical/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_national-jukebox-classical_wav.zip",
+      "bytes": 743054940,
+      "rights": "unverified",
+      "credit": "Citizen DJ, Library of Congress, National Jukebox."
+    },
+    "loc-jukebox-popular": {
+      "name": "National Jukebox: Popular Music",
+      "short": "Popular",
+      "source": "https://citizen-dj.labs.loc.gov/loc-jukebox-popular/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_national-jukebox-popular_wav.zip",
+      "bytes": 805872078,
+      "rights": "unverified",
+      "credit": "Citizen DJ, Library of Congress, National Jukebox."
+    },
+    "loc-musicbox": {
+      "name": "MusicBox Project",
+      "short": "MusicBox",
+      "source": "https://citizen-dj.labs.loc.gov/loc-musicbox/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_musicbox_wav.zip",
+      "bytes": 1337403258,
+      "rights": "unverified",
+      "credit": "Citizen DJ, Library of Congress."
+    },
+    "loc-joe-smith": {
+      "name": "The Joe Smith Collection",
+      "short": "Joe Smith",
+      "source": "https://citizen-dj.labs.loc.gov/loc-joe-smith/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_joe-smith_wav.zip",
+      "bytes": 500924260,
+      "rights": "unverified",
+      "credit": "Citizen DJ, Library of Congress.",
+      "notes": "Spoken-word interviews. Voices, not music."
+    },
+    "loc-tony-schwartz": {
+      "name": "Tony Schwartz Collection",
+      "short": "Schwartz",
+      "source": "https://citizen-dj.labs.loc.gov/loc-tony-schwartz/use/",
+      "url": "https://s3.amazonaws.com/citizen-dj-assets.labs.loc.gov/samplepacks/loc.gov_tony-schwartz_wav.zip",
+      "bytes": 628595820,
+      "rights": "unverified",
+      "credit": "Citizen DJ, Library of Congress.",
+      "notes": "Field recordings and street sound."
+    }
+  }
+}

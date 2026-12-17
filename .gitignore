@@ -11,3 +11,10 @@ bandstand.code-workspace
 # Kept on disk as an offline viewer for the presentation slides; re-seeded
 # from readme/presentation/{Main,Overview}.dc.html + canvas.json.
 bandstand-architecture.html
+
+# Custom sample packs (hundreds of MB, downloaded per sample_packs.json).
+# May also be a symlink to a pack kept outside the project.
+samples/
+
+# Python bytecode from scripts/
+__pycache__/

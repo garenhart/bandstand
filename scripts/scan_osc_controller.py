@@ -62,6 +62,11 @@ EXPECTED_OSC_IDS = {
     "snare_pitch_shift", "snare_fav", "snare_beats_v",
     "cymbal_on", "cymbal_amp", "cymbal_range", "cymbal_random", "cymbal_reverse",
     "cymbal_pitch_shift", "cymbal_fav", "cymbal_beats_v",
+    # Custom sample pack browsing: pack/folder -> source recording -> clip.
+    # The *_inst_items level is hidden for built-in groups.
+    "kick_inst_items", "kick_inst_items_v",
+    "snare_inst_items", "snare_inst_items_v",
+    "cymbal_inst_items", "cymbal_inst_items_v",
     # Internal state variables (set/get in JS handlers)
     "selected_pts_bass", "selected_pts_chord", "tonic_point",
     "bass_line", "chord_line",
