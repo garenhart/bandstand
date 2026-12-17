@@ -60,10 +60,21 @@ define :drum_mon do |token, inst, n, cfg|
       warm_sample next_f, cfg['drums'][inst]['random'] if next_f
       init_drum_component cfg, inst, "sample", next_f if next_f      
       osc_ctrl "/#{inst}_inst", (cfg['drums'][inst]['sample'])   
+    when "#{inst}_dice"
+      # Every active beat plays a random favourite while this is on. Rebuild
+      # the pool first: favourites may have changed since it was last derived,
+      # and play_drum trusts it to be resolved and non-empty.
+      refresh_dice_paths cfg, inst
+      init_drum_component cfg, inst, "dice", n[0] == 1.0
+      if n[0] == 1.0 && (cfg['drums'][inst]['fav'] || []).empty?
+        osc_ctrl "/NOTIFY", "dice", "#{inst}: no favourites yet -- dice has nothing to vary"
+      end
     when "#{inst}_pitch_shift"
       init_drum_component cfg, inst, "pitch_shift", n[0].to_i
     when "#{inst}_fav"
       update_fav_inst cfg, inst, n[0]
+      # The dice pool is the favourites list, so it moves with it.
+      refresh_dice_paths cfg, inst
     when "#{inst}_range"
       init_drum_component cfg, inst, "range", n
     when "#{inst}_random"
@@ -122,7 +133,12 @@ define :handle_osc do |token, t, n, cfg, cfg_file|
     case token[1]
     when "save"
       new_name = write_unique_JSON(cfg_file, cfg)
-      osc_ctrl "/NOTIFY", "folder-plus", new_name + " saved"
+      # Credit file beside the config, naming every custom sample it can reach.
+      # Returns nil when there are none, which is every config predating sample
+      # packs -- so their save notice is unchanged.
+      credits = export_attributions cfg, File.join(File.dirname(cfg_file), new_name)
+      osc_ctrl "/NOTIFY", "folder-plus",
+               new_name + " saved" + (credits ? " + " + credits : "")
 
     when "tempo"
       cfg['tempo'] = n[0].to_i

@@ -60,6 +60,26 @@ define :cfg_sample_path do |ref|
   custom_sample?(ref) ? get(:smp_path) + ref.to_s : ref.to_sym
 end
 
+# A drum's dice pool as resolved `sample` arguments: absolute paths for custom
+# samples, bare symbols for built-ins, mixed freely. The pool is the drum's
+# favourites, which warm_drum_samples has already warmed -- with `dice` on,
+# play_drum indexes this list every active beat and can afford neither a path
+# resolution nor a cold buffer.
+#
+# Never returns an empty list. An empty pool would mean an emptiness test on
+# every beat, or an index into nothing; instead a drum with no favourites falls
+# back to its own current sample, so rolling simply has no audible effect until
+# there is something to roll. The guard lives here, off the audio thread.
+#
+# It sits beside cfg_sample_path rather than in lib-sample.rb because
+# ensure_defaults calls it, and lib-io.rb loads lib-defaults.rb before
+# lib-sample.rb is read.
+define :dice_paths_for do |node|
+  favs = (node['fav'] || []).to_a.reject { |r| r.to_s.empty? }
+  paths = favs.map { |r| cfg_sample_path(r) }
+  paths.empty? ? [cfg_sample_path(node['sample'])] : paths
+end
+
 # Label for a sample choice in the UI: the bare file name for a custom sample
 # ("loc-fma/excerpts/Beach_x.wav" -> "Beach_x"), and the unchanged name for a
 # built-in ("drum_cymbal_closed"), which has no directory or extension to strip.

@@ -70,6 +70,15 @@ define :pack_name do |pack|
   (entry && (entry['short'] || entry['name'])) || pack.to_s
 end
 
+# The pack's full title, for attribution export: a credit file has room for
+# "Free Music Archive" and no business abbreviating someone's collection to
+# "FMA". Falls back to the short label, then to the directory name.
+define :pack_full_name do |pack|
+  $bandstand_packs ||= ((readJSON(get(:ss_path) + "sample_packs.json")['packs'] rescue nil) || {})
+  entry = $bandstand_packs[pack.to_s]
+  (entry && (entry['name'] || entry['short'])) || pack.to_s
+end
+
 # Every directory under the samples root -- each is a candidate pack.
 define :installed_packs do
   root = get(:smp_path)
@@ -180,6 +189,7 @@ define :item_of_ref do |sg, ref|
   found = sample_items(sg).find { |i| i['clips'].any? { |c| c[1] == file } }
   found && found['id']
 end
+
 
 # populates osc variable with the list of SPi sample group names,
 # followed by one entry per folder of each indexed custom pack
@@ -324,6 +334,7 @@ define :init_osc_drum do |d, gr_ctrl, inst_ctrl, cfg|
   osc_ctrl "/#{d}_random", cfg['drums'][d]['random'] ? 1 : 0
   osc_ctrl "/#{d}_reverse", cfg['drums'][d]['reverse'] ? 1 : 0
   osc_ctrl "/#{d}_pitch_shift", cfg['drums'][d]['pitch_shift']
+  osc_ctrl "/#{d}_dice", cfg['drums'][d]['dice'] ? 1 : 0
 
   osc_ctrl gr_ctrl, sample_gr
   # The group the user is browsing can drift from the current sample's group,

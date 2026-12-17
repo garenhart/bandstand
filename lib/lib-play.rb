@@ -79,8 +79,20 @@ define :play_drum do |drum, cfg|
           # '_path' is the pre-resolved form of 'sample' (absolute path for a
           # custom sample, symbol for a built-in), computed on the load/UI path
           # by ensure_defaults / init_drum_component. Same hash lookup as
-          # before -- no concat, no branch, no allocation added per beat.
-          sample rt_drum['_path'], **opts
+          # before -- no concat, no allocation added per beat.
+          #
+          # With 'dice' on the beat plays a random favourite instead. Both the
+          # resolution and the warming are already done (refresh_dice_paths,
+          # warm_drum_samples), and '_dice_paths' is guaranteed non-empty, so
+          # this costs one hash read, one rand_i and one array index -- no
+          # emptiness test, no path building, no allocation. With dice off it
+          # costs the one hash read for the flag.
+          if rt_drum['dice']
+            dp = rt_drum['_dice_paths']
+            sample dp[rand_i(dp.length)], **opts
+          else
+            sample rt_drum['_path'], **opts
+          end
         end
 
         animate_drum_at anim_ip, anim_port, drum, amp, (beat_on ? 1 : 0), (rt_drum['on'] ? 1 : 0) if rt_drum['animate']

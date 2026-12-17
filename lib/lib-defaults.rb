@@ -17,7 +17,14 @@ define :ensure_defaults do |data|
         # then reads '_path' with the same single hash lookup it previously
         # used for 'sample', so nothing is added to the audio thread.
         # Only the drum nodes carry 'sample'; solo/bass/chord are skipped.
-        node['_path'] = cfg_sample_path(node['sample']) if node['sample']
+        if node['sample']
+            node['_path'] = cfg_sample_path(node['sample'])
+            # Dice is a performance setting like random and reverse, so it is
+            # saved with the arrangement. Its pool is derived, not saved: the
+            # '_' prefix keeps the resolved paths out of the written config.
+            node['dice'] = false if node['dice'].nil?
+            node['_dice_paths'] = dice_paths_for(node)
+        end
     end
     data
 end

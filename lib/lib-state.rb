@@ -167,7 +167,13 @@ end
 # sets specific drum configuration component
 define :init_drum_component do |cfg, d, c, v|
   cfg['drums'][d][c] = v
-  cfg['drums'][d]['_path'] = cfg_sample_path(v) if c == 'sample'
+  if c == 'sample'
+    cfg['drums'][d]['_path'] = cfg_sample_path(v)
+    # The pool falls back to the current sample when there are no favourites,
+    # so it has to follow a sample change too. Both derived fields are set
+    # together, here on the UI path, never per beat.
+    cfg['drums'][d]['_dice_paths'] = dice_paths_for(cfg['drums'][d])
+  end
   init_time_state_drums cfg
   (osc_ctrl "/#{d}_fav", inst_fav?(cfg, d, v) ? 1 : 0) if c == 'sample'
 end
