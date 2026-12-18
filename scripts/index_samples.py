@@ -23,6 +23,7 @@ Two reasons, both about not doing this work at performance time.
 Library of Congress packs name files
     [item_name]_[item_id]_[sequence]_[timestamp].wav
 e.g. Beach_fma-178536_001_00-00-17.wav
+     Off-the-record-interview-with-Abe-Somer-1986-07-31_jsmith000001_001_00-34-33.wav
 so clips are grouped on item_name + item_id. Anything that does not match
 falls back to one "(ungrouped)" item per folder, so arbitrary sample folders
 still index.
@@ -48,8 +49,17 @@ SKIP_DIRS = {"attributions", "__macosx", ".git"}
 
 # Beach_fma-178536_001_00-00-17.wav ->
 #   name "Beach", id "fma-178536", seq "001", ts "00-00-17"
+#
+# The item id's shape varies by collection: FMA writes "fma-178536", the Joe
+# Smith collection writes "jsmith000001" with no separator -- hence the
+# optional hyphen. Requiring one indexed every Joe Smith file as "(ungrouped)".
+#
+# Only the id's shape is loose. The three trailing fields are anchored to the
+# end, so name is always "everything before the last three underscores" and
+# there is exactly one valid parse, however many hyphens or dates the name
+# itself carries.
 LOC_RE = re.compile(
-    r"^(?P<name>.+)_(?P<id>[A-Za-z]+-\d+)_(?P<seq>\d+)_(?P<ts>\d{2}-\d{2}-\d{2})$"
+    r"^(?P<name>.+)_(?P<id>[A-Za-z]+-?\d+)_(?P<seq>\d+)_(?P<ts>\d{2}-\d{2}-\d{2})$"
 )
 
 
@@ -76,6 +86,38 @@ def parse_clip(stem):
     return item_id, item_label, clip_label
 
 
+def strip_shared_prefix(items):
+    """Drop a leading phrase that every item label in a folder shares.
+
+    The Joe Smith collection titles all 191 of its recordings "Off the record
+    interview with <someone>". In a 242px pane that is thirty identical
+    characters before the only part that identifies the row, and the name is
+    what gets clipped. Nothing is lost: the full title stays in the item's id,
+    which is what attribution and config refs resolve against.
+
+    Whole words only, and only when at least one word survives on every label,
+    so a shared prefix can never empty a row. Returns the phrase removed, or ""
+    -- the FMA pack shares nothing and is left exactly as it was.
+    """
+    if len(items) < 2:
+        return ""
+    split = [i["label"].split() for i in items]
+    n = 0
+    for k in range(len(split[0])):
+        tok = split[0][k]
+        # len > k + 1 keeps at least one word on every label.
+        if all(len(w) > k + 1 and w[k] == tok for w in split):
+            n = k + 1
+        else:
+            break
+    # One shared word is usually coincidence; two or more is a house style.
+    if n < 2:
+        return ""
+    for item, words in zip(items, split):
+        item["label"] = " ".join(words[n:])
+    return " ".join(split[0][:n])
+
+
 def index_folder(folder):
     """Group one folder's audio files into items. Returns a list of items."""
     files = sorted(
@@ -90,7 +132,9 @@ def index_folder(folder):
         entry = items.setdefault(item_id, {"id": item_id, "label": item_label, "clips": []})
         # [label, filename] -- Sonic Pi rebuilds the ref as pack/folder/filename
         entry["clips"].append([clip_label, p.name])
-    return list(items.values()), len(files)
+    out = list(items.values())
+    prefix = strip_shared_prefix(out)
+    return out, len(files), prefix
 
 
 def index_pack(pack_dir):
@@ -99,18 +143,23 @@ def index_pack(pack_dir):
     total = 0
 
     # Audio sitting directly in the pack root is indexed under "".
-    root_items, root_count = index_folder(pack_dir)
+    root_items, root_count, root_prefix = index_folder(pack_dir)
     if root_count:
         folders[""] = {"count": root_count, "items": root_items}
+        if root_prefix:
+            folders[""]["label_prefix"] = root_prefix
         total += root_count
 
     for sub in sorted(p for p in pack_dir.iterdir() if p.is_dir()):
         if sub.name.lower() in SKIP_DIRS:
             continue
-        items, count = index_folder(sub)
+        items, count, prefix = index_folder(sub)
         if not count:
             continue
         folders[sub.name] = {"count": count, "items": items}
+        if prefix:
+            # Recorded for anyone wondering where the words went.
+            folders[sub.name]["label_prefix"] = prefix
         total += count
 
     return {
