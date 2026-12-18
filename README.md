@@ -129,8 +129,9 @@ scripts/fetch_pack.py loc-edison      # download, unpack and index one pack
 ```
 
 If a download is interrupted, run the same command again: it picks up where it
-stopped. Then **restart Sonic Pi** and run `bandstand.rb` — the pack list is read
-once per Sonic Pi session.
+stopped. Then run `bandstand.rb` again and the new pack appears in the sample
+picker. A pack that is **re-indexed** while Bandstand is running needs a Sonic Pi
+restart: each pack's index is read once per session.
 
 In each drum's sample picker the installed packs follow Sonic Pi's own groups:
 choose a pack folder, then a recording (one-shots only), then a clip. The **dice**
@@ -156,8 +157,8 @@ you save an arrangement that uses pack samples, Bandstand writes
 | Port already in use | Make sure nothing else holds `7777` or `8000`. |
 | Loaded `osc_monitor.rb` directly and it errored | Always load **`bandstand.rb`** — the wrapper avoids a buffer overflow. |
 | Warning: *"… is not a config"* | You opened a JSON file that isn't an arrangement. Nothing changed and the current one keeps playing; pick a file from `config/`. |
-| A fetched pack is missing from the sample picker | Restart Sonic Pi, then check `scripts/fetch_pack.py --list` shows the pack as `installed, indexed`. |
-| A pack shows a single `(ungrouped)` row | The indexer did not recognise the pack's file names. Update your clone, then run `scripts/index_samples.py <pack>`. |
+| A fetched pack is missing from the sample picker | Check `scripts/fetch_pack.py --list` shows the pack as `installed, indexed`, then run `bandstand.rb` again. Still missing? Restart Sonic Pi: Bandstand looked while the pack was still unpacking, and remembers it as empty for the session. |
+| A pack shows a single `(ungrouped)` row | The indexer did not recognise the pack's file names. Update your clone, run `scripts/index_samples.py <pack>`, then restart Sonic Pi. |
 
 ## License
 
