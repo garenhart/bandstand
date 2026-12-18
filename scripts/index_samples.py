@@ -50,16 +50,21 @@ SKIP_DIRS = {"attributions", "__macosx", ".git"}
 # Beach_fma-178536_001_00-00-17.wav ->
 #   name "Beach", id "fma-178536", seq "001", ts "00-00-17"
 #
-# The item id's shape varies by collection: FMA writes "fma-178536", the Joe
-# Smith collection writes "jsmith000001" with no separator -- hence the
-# optional hyphen. Requiring one indexed every Joe Smith file as "(ungrouped)".
+# The item id is whatever the collection uses, so it is matched as any run
+# without an underscore. Every pattern narrower than that has failed on a pack
+# it was not written against: "fma-178536", "jukebox-31525", "jsmith000001",
+# then bare digits -- Edison's "00694040", Tony Schwartz's "378587" -- and
+# MusicBox, which mixes letters-then-six-digits ids with 10- and 14-digit
+# ones, so a narrow pattern half-grouped it. A failed match is silent: the file falls into
+# "(ungrouped)". All 11 packs in sample_packs.json were checked against this
+# pattern by reading the file list out of each zip: every .wav matches.
 #
 # Only the id's shape is loose. The three trailing fields are anchored to the
 # end, so name is always "everything before the last three underscores" and
 # there is exactly one valid parse, however many hyphens or dates the name
 # itself carries.
 LOC_RE = re.compile(
-    r"^(?P<name>.+)_(?P<id>[A-Za-z]+-?\d+)_(?P<seq>\d+)_(?P<ts>\d{2}-\d{2}-\d{2})$"
+    r"^(?P<name>.+)_(?P<id>[^_]+)_(?P<seq>\d+)_(?P<ts>\d{2}-\d{2}-\d{2})$"
 )
 
 
