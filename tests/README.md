@@ -63,7 +63,7 @@ finish
 ```
 
 - **Test rules, not counts.** "Every recording has its credit file" holds for the
-  next pack too; "Joe Smith has 191 recordings" breaks when anything changes.
+  next pack too; "this pack has 191 recordings" breaks when anything changes.
 - **When behaviour is changed on purpose, change its test in the same commit.**
   A test that pins a bug as the expected result is worse than none.
 - The libraries are evaluated in a scope of their own, so locals in a test

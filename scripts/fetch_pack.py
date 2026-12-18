@@ -7,14 +7,14 @@ samples/<pack-id>/, and builds its index.
 
 The audio is not in the repo -- it is hundreds of megabytes per pack and
 gitignored. This script plus the manifest is what makes a checkout
-reproducible: `scripts/fetch_pack.py loc-fma` gets you a working setup.
+reproducible: `scripts/fetch_pack.py <pack>` gets you a working setup.
 
 Usage:
-    scripts/fetch_pack.py --list                 # show the manifest
-    scripts/fetch_pack.py loc-fma                # download, unpack, index
-    scripts/fetch_pack.py loc-fma --force        # replace an existing pack
-    scripts/fetch_pack.py loc-fma --keep-zip     # leave the .zip behind
-    scripts/fetch_pack.py --samples-dir /Volumes/Audio/packs loc-edison
+    scripts/fetch_pack.py --list                 # the manifest: pack ids, sizes, status
+    scripts/fetch_pack.py <pack>                 # download, unpack, index
+    scripts/fetch_pack.py <pack> --force         # replace an existing pack
+    scripts/fetch_pack.py <pack> --keep-zip      # leave the .zip behind
+    scripts/fetch_pack.py --samples-dir /Volumes/Audio/packs <pack>
 
 Downloads resume: an interrupted transfer picks up where it stopped, via an
 HTTP Range request against the partial .zip.

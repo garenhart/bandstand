@@ -42,8 +42,8 @@ end
 
 section "the pool is resolved and never empty" do
   check("built-in favourites resolve to symbols", dice_paths_for(drum_node('fav' => %w[bd_haus bd_fat])), %i[bd_haus bd_fat])
-  mixed = dice_paths_for(drum_node('fav' => ['loc-fma/one_shots/a.wav', 'bd_haus']))
-  check("pack favourites resolve to absolute paths", mixed[0], get(:smp_path) + 'loc-fma/one_shots/a.wav')
+  mixed = dice_paths_for(drum_node('fav' => ['my-pack/one_shots/a.wav', 'bd_haus']))
+  check("pack favourites resolve to absolute paths", mixed[0], get(:smp_path) + 'my-pack/one_shots/a.wav')
   check("built-ins in a mixed pool stay symbols", mixed[1], :bd_haus)
   check("no favourites: falls back to the current sample", dice_paths_for(drum_node('fav' => [])), [:bd_tek])
   check("a nil favourites list: same fallback", dice_paths_for(drum_node('fav' => nil)), [:bd_tek])

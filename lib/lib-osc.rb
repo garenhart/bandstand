@@ -30,18 +30,17 @@ end
 # Custom sample packs are browsed in two or three levels:
 #     pack/folder  ->  [ source recording ]  ->  clip
 #
-# Since every pane sends one page at a time (see pane_window in lib-util.rb),
-# the payload no longer depends on how long the list is, and the old reason for
-# the middle level -- osc_send is UDP, so a dropdown caps near 64KB, and the
-# FMA pack's 4096 one-shots came to ~245KB flat -- no longer applies. What is
-# left is the tapping: 4096 one-shots is 171 pages, so a folder keeps its
-# source-recording level when that narrows the choice -- 21 to 31 one-shots per
-# recording. Excerpts hold one or two per recording, where the level would only
-# add a tap, so they are browsed flat in two panes with each label carrying its
-# recording's name ahead of the slice id. See folder_flat?.
+# Every pane sends one page at a time (see pane_window in lib-util.rb), so a
+# payload never depends on how long the list is: osc_send is UDP and caps near
+# 64KB, and no page comes close. What a long list still costs is tapping -- a
+# few thousand clips is well over a hundred pages. So a folder keeps the middle
+# level whenever picking a source recording narrows the choice, and is browsed
+# flat in two panes when it would not, each clip's label then carrying its
+# recording's name ahead of the slice id. folder_flat? decides from the shape
+# of the folder, never its name: excerpts and one-shots alike can go either way.
 #
 # scripts/index_samples.py builds the grouping ahead of time, so nothing here
-# globs a 4000-file directory mid-set.
+# lists a directory of thousands of files mid-set.
 # ---------------------------------------------------------------------------
 
 # Loads <smp_path>/<pack>/index.json, or nil when the pack has no index.
@@ -68,18 +67,18 @@ define :reload_sample_index do
   init_osc_sample_groups
 end
 
-# Prefers the manifest's 'short' label: the group pane is only ~165px wide, so
-# "Free Music Archive: excerpts" was clipped at both ends. 'name' stays the
-# full title, since that is what attribution export will need.
+# Prefers the manifest's 'short' label: the group pane is only ~165px wide, and
+# a collection's full title followed by ": excerpts" is clipped at both ends.
+# 'name' stays the full title, since that is what attribution export needs.
 define :pack_name do |pack|
   $bandstand_packs ||= ((readJSON(get(:ss_path) + "sample_packs.json")['packs'] rescue nil) || {})
   entry = $bandstand_packs[pack.to_s]
   (entry && (entry['short'] || entry['name'])) || pack.to_s
 end
 
-# The pack's full title, for attribution export: a credit file has room for
-# "Free Music Archive" and no business abbreviating someone's collection to
-# "FMA". Falls back to the short label, then to the directory name.
+# The pack's full title, for attribution export: a credit file has room for a
+# collection's whole name and no business abbreviating it. Falls back to the
+# short label, then to the directory name.
 define :pack_full_name do |pack|
   $bandstand_packs ||= ((readJSON(get(:ss_path) + "sample_packs.json")['packs'] rescue nil) || {})
   entry = $bandstand_packs[pack.to_s]
@@ -118,9 +117,9 @@ end
 
 # True when a folder is browsed as one flat list in two panes, with no
 # recording level in between: when it is small, or when its recordings hold
-# too few clips each for picking one to narrow anything -- which is every
-# excerpts folder. Unindexed packs answer false and fall back to the selected
-# sample alone, as before.
+# too few clips each for picking one to narrow anything (pane_flat_max and
+# pane_flat_ratio in lib-util.rb). Unindexed packs answer false and fall back
+# to the selected sample alone, as before.
 define :folder_flat? do |sg|
   n = folder_clip_count(sg)
   return false unless n > 0

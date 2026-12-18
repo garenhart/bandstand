@@ -17,7 +17,7 @@ end
 # get the sample group name from a sample reference.
 # Built-in: the first substring before "_" ("drum_cymbal_closed" -> "drum").
 # Custom: the pack/folder the file sits in, so the UI group selector can
-# round-trip it ("loc-fma/one_shots/Beach_x.wav" -> "loc-fma/one_shots").
+# round-trip it ("my-pack/one_shots/Kick_x.wav" -> "my-pack/one_shots").
 define :sample_group do |s|
   custom_sample?(s) ? File.dirname(s.to_s) : s.to_s.split("_").first
 end

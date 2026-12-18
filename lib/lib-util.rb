@@ -48,7 +48,7 @@ end
 # Returns true if a sample reference points at a file in the custom samples
 # tree rather than one of Sonic Pi's built-ins. The "/" is the discriminator:
 # built-in names never contain one ("bd_tek"), custom refs always do
-# ("loc-fma/one_shots/Beach_fma-178536_001_00-00-17.wav").
+# ("my-pack/one_shots/Kick_ab-123456_001_00-00-17.wav").
 define :custom_sample? do |ref|
   ref.to_s.include?("/")
 end
@@ -81,7 +81,7 @@ define :dice_paths_for do |node|
 end
 
 # Label for a sample choice in the UI: the bare file name for a custom sample
-# ("loc-fma/excerpts/Beach_x.wav" -> "Beach_x"), and the unchanged name for a
+# ("my-pack/excerpts/Kick_x.wav" -> "Kick_x"), and the unchanged name for a
 # built-in ("drum_cymbal_closed"), which has no directory or extension to strip.
 define :sample_label do |ref|
   File.basename(ref.to_s, ".*")
@@ -93,9 +93,9 @@ end
 # Uses Open Stage Control's {"labels": [...], "values": [...]} form rather than
 # a plain {"label": value} object, for one hard reason: a JSON object becomes a
 # JS object, and ECMAScript hoists integer-like keys to the front of it in
-# numeric order. The FMA pack has recordings titled "2670" and "2671", which
-# duly jumped ahead of the "^caret-up" row and pushed the page-up arrow into
-# third place. The array form keeps the order exactly as sent -- and tolerates
+# numeric order. Recordings titled with digits alone ("1999", "2001") would
+# jump ahead of the "^caret-up" row and push the page-up arrow down the list.
+# The array form keeps the order exactly as sent -- and tolerates
 # repeated labels into the bargain, which the object form could not.
 #
 # An empty pane still sends "{}" rather than empty arrays: the item pane's
@@ -119,8 +119,8 @@ end
 # Each entry keeps 4rem of padding above and below, padding does not shrink,
 # and the theme sets `html { font-size: 1px }` -- so every row has a hard 8px
 # floor and a pane can only ever show popup_height/8 of them. Rows past that
-# are laid out invisibly off the bottom with no way to reach them, which is why
-# a 76-item list appeared to stop at "Pas de repos".
+# are laid out invisibly off the bottom with no way to reach them, so a long
+# list simply appears to end early, with no sign that more rows exist.
 #
 # Lists longer than pane_page_fit are therefore served a page at a time, with
 # an arrow entry at each end to turn the page. Two properties make this safe:
@@ -154,15 +154,16 @@ end
 
 # Average clips per source recording at or below which a folder is browsed flat
 # however large it is. The recording pane only earns its tap when choosing a
-# recording narrows the list, and excerpts never do: they hold 1.7 clips per
-# recording in FMA and 2.0 in Joe Smith, so the pane is a near-copy of the
-# flat list with an extra tap in front. One-shots hold 21-31 and keep it.
+# recording narrows the list. With a clip or three per recording it would be
+# a near-copy of the flat list with an extra tap in front; with more -- dozens
+# of one-shots, or several excerpts cut from one long recording -- picking a
+# recording turns a list of many pages into one.
 #
-# Size alone was the old test, and it only sent FMA's excerpts to two panes
-# because 128 happened to fit under pane_flat_max -- Joe Smith's 378 did not,
-# and opened a third pane of 191 recordings with two clips apiece. Anything
-# from 3 to 20 separates the packs measured so far; 4 means a recording must
-# hold more than a handful of clips before it is worth a pane of its own.
+# So the layout follows the folder's shape, not its kind: excerpts are usually
+# flat and one-shots usually not, but either can go the other way. Size alone
+# cannot decide it -- a large folder of short recordings would open a pane in
+# which every row leads to just two clips. 4 means a recording must hold more
+# than a handful of clips to earn a pane of its own.
 define :pane_flat_ratio do
   4
 end
@@ -186,9 +187,8 @@ end
 # Makes a pane's labels unique, numbering only the ones that repeat.
 #
 # A switch's choices are a JSON object keyed by label, so two entries sharing
-# one collapse into a single row and the later entry becomes unreachable. The
-# FMA pack has six recordings that share a title with another ("Lupe",
-# "Trystan", "Ancient Heavy Tech Donjon" ...), each a different recording with
+# one collapse into a single row and the later entry becomes unreachable.
+# Collections do hold different recordings under the same title, each with
 # its own clips. Numbering runs in list order, so a given entry keeps the same
 # label on every call and whichever page it lands on.
 define :uniquify_labels do |pairs|

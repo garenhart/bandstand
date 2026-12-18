@@ -47,11 +47,11 @@ end
 section "labels survive the trip to the UI" do
   check("unique labels are left alone", uniquify_labels([["a", 1], ["b", 2]]), [["a", 1], ["b", 2]])
   check("repeated labels are numbered in order",
-        uniquify_labels([["Trystan", 1], ["x", 2], ["Trystan", 3]]), [["Trystan (1)", 1], ["x", 2], ["Trystan (2)", 3]])
+        uniquify_labels([["Lantern", 1], ["x", 2], ["Lantern", 3]]), [["Lantern (1)", 1], ["x", 2], ["Lantern (2)", 3]])
   check("an empty pane is sent as {} (the UI tests Object.keys)", build_pane_values([]), "{}")
   # A JSON object keyed by label lost repeated titles and, in JS, hoisted
   # integer-like keys ahead of the page-up arrow.
-  tricky = [["^caret-up", pane_page_up], ["2670", "a"], ["2671", "b"], ["Say \"hi\" \\ bye", "c"]]
+  tricky = [["^caret-up", pane_page_up], ["1999", "a"], ["2001", "b"], ["Say \"hi\" \\ bye", "c"]]
   check("labels and values keep their order, digits and quotes included",
         parse_pairs(build_pane_values(tricky)), tricky)
 end

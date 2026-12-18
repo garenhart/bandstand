@@ -12,27 +12,28 @@ Two reasons, both about not doing this work at performance time.
 1. Sonic Pi's sample loader lists a directory with
    `Dir.chdir(path) { Dir.glob(...) }` -- a *process-global* chdir under a
    mutex, run lazily the first time a directory is referenced. Doing that
-   over a 4096-file pack because someone tapped a pack name mid-set is
-   exactly the kind of work the audio thread should never wait behind.
+   over a folder of thousands of files because someone tapped a pack name
+   mid-set is exactly the kind of work the audio thread should never wait
+   behind.
 
 2. `osc_send` is UDP, so one dropdown payload caps at ~64KB. A flat list of
-   the FMA pack's 4096 one-shots is ~245KB of JSON and would simply fail to
-   send. Grouping by source recording turns that into ~128 items of ~32
-   clips -- two lists that each fit comfortably.
+   a few thousand clips runs to hundreds of KB of JSON and would simply fail
+   to send. Grouping by source recording turns it into a list of recordings
+   and, for each, a list of its clips -- lists that each fit comfortably.
 
 Library of Congress packs name files
     [item_name]_[item_id]_[sequence]_[timestamp].wav
-e.g. Beach_fma-178536_001_00-00-17.wav
-     Off-the-record-interview-with-Abe-Somer-1986-07-31_jsmith000001_001_00-34-33.wav
-     12th-Street-rag_00694040_001_00-00-30.wav
+e.g. Some-title_ab-123456_001_00-00-17.wav
+     Some-other-title-1962_ab000001_001_00-34-33.wav
+     Third-title_00123456_001_00-00-30.wav
 so clips are grouped on item_name + item_id. Anything that does not match
 falls back to one "(ungrouped)" item per folder, so arbitrary sample folders
 still index.
 
 Usage:
     scripts/index_samples.py                # every pack under samples/
-    scripts/index_samples.py loc-fma        # one pack
-    scripts/index_samples.py --samples-dir /Volumes/Audio/packs loc-fma
+    scripts/index_samples.py <pack>         # one pack
+    scripts/index_samples.py --samples-dir /Volumes/Audio/packs <pack>
 """
 
 import argparse
@@ -48,17 +49,17 @@ AUDIO_EXT = {".wav", ".wave", ".aif", ".aiff", ".flac", ".mp3", ".ogg", ".oga"}
 # Folders that hold metadata rather than audio.
 SKIP_DIRS = {"attributions", "__macosx", ".git"}
 
-# Beach_fma-178536_001_00-00-17.wav ->
-#   name "Beach", id "fma-178536", seq "001", ts "00-00-17"
+# Some-title_ab-123456_001_00-00-17.wav ->
+#   name "Some-title", id "ab-123456", seq "001", ts "00-00-17"
 #
 # The item id is whatever the collection uses, so it is matched as any run
-# without an underscore. Every pattern narrower than that has failed on a pack
-# it was not written against: "fma-178536", "jukebox-31525", "jsmith000001",
-# then bare digits -- Edison's "00694040", Tony Schwartz's "378587" -- and
-# MusicBox, which mixes letters-then-six-digits ids with 10- and 14-digit
-# ones, so a narrow pattern half-grouped it. A failed match is silent: the file falls into
-# "(ungrouped)". All 11 packs in sample_packs.json were checked against this
-# pattern by reading the file list out of each zip: every .wav matches.
+# without an underscore. Ids come in several shapes -- letters, hyphen, digits
+# ("ab-123456"); letters straight into digits ("ab000001"); bare digits of any
+# length ("00123456"); and more than one shape within a single pack -- and any
+# pattern narrower than "no underscore" fails on a shape it was not written
+# for. A failed match is silent: the file falls into "(ungrouped)". Before
+# adding a pack to sample_packs.json, check its file names against this
+# pattern: a zip's file list can be read without downloading the audio.
 #
 # Only the id's shape is loose. The three trailing fields are anchored to the
 # end, so name is always "everything before the last three underscores" and
@@ -95,15 +96,15 @@ def parse_clip(stem):
 def strip_shared_prefix(items):
     """Drop a leading phrase that every item label in a folder shares.
 
-    The Joe Smith collection titles all 191 of its recordings "Off the record
-    interview with <someone>". In a 242px pane that is thirty identical
-    characters before the only part that identifies the row, and the name is
-    what gets clipped. Nothing is lost: the full title stays in the item's id,
+    A collection may title every recording alike -- "Interview with
+    <someone>", say. In a 242px pane that is a run of identical characters
+    before the only part that identifies the row, and the name is what gets
+    clipped. Nothing is lost: the full title stays in the item's id,
     which is what attribution and config refs resolve against.
 
     Whole words only, and only when at least one word survives on every label,
     so a shared prefix can never empty a row. Returns the phrase removed, or ""
-    -- the FMA pack shares nothing and is left exactly as it was.
+    when the labels share nothing, which leaves them exactly as they were.
     """
     if len(items) < 2:
         return ""
