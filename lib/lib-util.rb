@@ -146,12 +146,25 @@ define :pane_page_fit do
   26
 end
 
-# Clips in a pack folder above which browsing keeps its item level. Below it a
-# folder is flattened into one list: at 24 a page, 256 clips is 11 pages, while
-# the 4096 one-shots would be 171 and need their source recordings to narrow
-# the choice first.
+# Clips in a pack folder at or below which it is always browsed flat, in two
+# panes, whatever its shape: at 24 a page, 256 clips is 11 pages.
 define :pane_flat_max do
   256
+end
+
+# Average clips per source recording at or below which a folder is browsed flat
+# however large it is. The recording pane only earns its tap when choosing a
+# recording narrows the list, and excerpts never do: they hold 1.7 clips per
+# recording in FMA and 2.0 in Joe Smith, so the pane is a near-copy of the
+# flat list with an extra tap in front. One-shots hold 21-31 and keep it.
+#
+# Size alone was the old test, and it only sent FMA's excerpts to two panes
+# because 128 happened to fit under pane_flat_max -- Joe Smith's 378 did not,
+# and opened a third pane of 191 recordings with two clips apiece. Anything
+# from 3 to 20 separates the packs measured so far; 4 means a recording must
+# hold more than a handful of clips before it is worth a pane of its own.
+define :pane_flat_ratio do
+  4
 end
 
 # Sentinel values for the two arrow entries. Neither can collide with a sample

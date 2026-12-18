@@ -34,9 +34,11 @@ end
 # the payload no longer depends on how long the list is, and the old reason for
 # the middle level -- osc_send is UDP, so a dropdown caps near 64KB, and the
 # FMA pack's 4096 one-shots came to ~245KB flat -- no longer applies. What is
-# left is the tapping: 4096 clips is 128 pages, so folders over pane_flat_max
-# keep their source-recording level to narrow the choice first, while smaller
-# folders like the 128 excerpts are browsed as one flat list and skip it.
+# left is the tapping: 4096 one-shots is 171 pages, so a folder keeps its
+# source-recording level when that narrows the choice -- 21 to 31 one-shots per
+# recording. Excerpts hold one or two per recording, where the level would only
+# add a tap, so they are browsed flat in two panes with each label carrying its
+# recording's name ahead of the slice id. See folder_flat?.
 #
 # scripts/index_samples.py builds the grouping ahead of time, so nothing here
 # globs a 4000-file directory mid-set.
@@ -109,12 +111,17 @@ define :folder_clip_count do |sg|
   idx['folders'][folder]['count'] || 0
 end
 
-# True when a folder is small enough to browse as one flat list, with no item
-# level in between. Unindexed packs answer false and fall back to the selected
+# True when a folder is browsed as one flat list in two panes, with no
+# recording level in between: when it is small, or when its recordings hold
+# too few clips each for picking one to narrow anything -- which is every
+# excerpts folder. Unindexed packs answer false and fall back to the selected
 # sample alone, as before.
 define :folder_flat? do |sg|
   n = folder_clip_count(sg)
-  n > 0 && n <= pane_flat_max
+  return false unless n > 0
+  return true if n <= pane_flat_max
+  recs = sample_items(sg).length
+  recs > 0 && n <= recs * pane_flat_ratio
 end
 
 # Every clip in a pack folder as [label, config ref]. The label is qualified
