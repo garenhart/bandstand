@@ -23,6 +23,7 @@ Stdlib only -- no pip install on a machine that is about to run a gig.
 """
 
 import argparse
+import http.client
 import json
 import os
 import shutil
@@ -108,24 +109,45 @@ def download(url, dest, expected_bytes):
     done = have
     start = time.time()
     last = 0.0
+    # Whatever stops the transfer, the bytes already written stay on disk and
+    # the next run resumes from them -- so every early stop says "run it again",
+    # never "delete". The partial file is only wrong when it is too LONG.
+    stopped = None
     with open(dest, mode) as f:
-        while True:
-            chunk = resp.read(1 << 20)
-            if not chunk:
-                break
-            f.write(chunk)
-            done += len(chunk)
-            now = time.time()
-            if now - last > 0.5:
-                pct = 100.0 * done / total if total else 0
-                rate = (done - have) / max(now - start, 0.001)
-                sys.stdout.write("\r  %s / %s (%.1f%%)  %s/s      "
-                                 % (human(done), human(total), pct, human(rate)))
-                sys.stdout.flush()
-                last = now
+        try:
+            while True:
+                chunk = resp.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                now = time.time()
+                if now - last > 0.5:
+                    pct = 100.0 * done / total if total else 0
+                    rate = (done - have) / max(now - start, 0.001)
+                    sys.stdout.write("\r  %s / %s (%.1f%%)  %s/s      "
+                                     % (human(done), human(total), pct, human(rate)))
+                    sys.stdout.flush()
+                    last = now
+        except KeyboardInterrupt:
+            stopped = ("interrupted", 130)
+        except (OSError, http.client.HTTPException) as e:
+            # Resets, timeouts and TLS errors are all OSError.
+            stopped = ("connection lost (%s)" % type(e).__name__, 1)
+    if stopped:
+        # Measure the file, not the counter: a stop can land between the write
+        # and the count.
+        print("\n  %s at %s of %s -- run the same command again to resume."
+              % (stopped[0], human(dest.stat().st_size), human(total)))
+        sys.exit(stopped[1])
     print("\r  downloaded %s%s" % (human(done), " " * 24))
 
-    if total and done != total:
+    # http.client does not raise when a server closes the connection early: the
+    # read just returns nothing, so a short file arrives here as a clean finish.
+    if total and done < total:
+        sys.exit("  transfer ended early at %s of %s -- run the same command "
+                 "again to resume." % (human(done), human(total)))
+    if total and done > total:
         sys.exit("  size mismatch: got %d bytes, manifest says %d. "
                  "Delete %s and retry." % (done, total, dest))
 
@@ -206,6 +228,7 @@ def main():
 
     if not args.no_index:
         print("  indexing...")
+        sys.stdout.flush()  # or, piped, the indexer's output lands above ours
         subprocess.run([sys.executable, str(REPO / "scripts" / "index_samples.py"),
                         "--samples-dir", str(samples_root), args.pack], check=False)
 
