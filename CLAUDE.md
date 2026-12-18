@@ -123,6 +123,8 @@ eval_file lib_path + 'lib-name.rb'
 
 **OSC debugging**: Set `use_osc_logging true` at the top of `osc_monitor.rb`.
 
+**Run the tests** before committing: `tests/run` (all, a few seconds) or `tests/run panes dice` (by name). They load the real libraries outside Sonic Pi behind stand-ins for its API, so they catch logic errors and crashes, never timing or sound. When behavior changes on purpose, change its test in the same commit. See [tests/README.md](tests/README.md).
+
 **Test a config change** (opening it from the UI does the same, warming its samples first):
 ```ruby
 cfg = load_config(config_path + "test_config.json")  # nil, with a /NOTIFY, if it is not a config

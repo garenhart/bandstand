@@ -59,6 +59,7 @@ bandstand/
 ├── config/                  # arrangements (_default.json is loaded on start)
 ├── lib/                     # Sonic Pi libraries
 ├── scripts/                 # fetch_pack.py, index_samples.py and session-file tools
+├── tests/                   # tests/run checks the libraries and scripts (see tests/README.md)
 └── samples/                 # downloaded sample packs (created on first fetch, not in git)
 ```
 

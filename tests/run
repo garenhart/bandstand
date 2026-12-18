@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Run Bandstand's tests: tests/test_*.rb with ruby, tests/test_*.py with python3.
+#
+#   tests/run              every test, one summary line each
+#   tests/run panes dice   only test_panes.* and test_dice.*
+#   tests/run -v ...       full output instead of summaries
+#
+# Exits non-zero if any test fails.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+
+verbose=0
+if [ "${1:-}" = "-v" ]; then verbose=1; shift; fi
+
+files=()
+if [ $# -eq 0 ]; then
+  files=(tests/test_*.rb tests/test_*.py)
+else
+  for name in "$@"; do
+    found=0
+    for f in tests/test_"$name".rb tests/test_"$name".py; do
+      if [ -e "$f" ]; then files+=("$f"); found=1; fi
+    done
+    [ $found -eq 1 ] || { echo "no test named '$name'"; exit 2; }
+  done
+fi
+
+failed=0
+for f in "${files[@]}"; do
+  case "$f" in
+    *.rb) out=$(ruby "$f" 2>&1) ;;
+    *.py) out=$(python3 -I "$f" 2>&1) ;;
+  esac
+  status=$?
+  if [ $verbose -eq 1 ]; then
+    printf '\n##### %s\n%s\n' "$f" "$out"
+  else
+    printf '%-22s %s\n' "$(basename "$f")" "$(printf '%s\n' "$out" | tail -1)"
+  fi
+  if [ $status -ne 0 ]; then
+    failed=1
+    [ $verbose -eq 1 ] || printf '%s\n' "$out" | grep -E '^FAIL|Error|error:' | sed 's/^/    /'
+  fi
+done
+exit $failed

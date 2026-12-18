@@ -1,0 +1,60 @@
+# Tests
+
+```bash
+tests/run              # everything, one summary line per file
+tests/run panes dice   # just test_panes.* and test_dice.*
+tests/run -v           # full output
+```
+
+Exits non-zero if anything fails. Runs in a few seconds with the macOS system
+`ruby` (2.6) and `python3` (3.8+); nothing to install.
+
+## What they do — and don't
+
+The Ruby tests load the real `lib/*.rb` outside Sonic Pi. [`helper.rb`](helper.rb)
+stands in for the parts of Sonic Pi's API the code reaches (`define`,
+`get`/`set`, the sample listings, `osc_send`) and captures what would be sent to
+the UI. So they catch logic errors and crashes in the real code. They cannot
+catch timing or sound problems, or how the UI renders: those still need Sonic Pi
+and the tablet.
+
+| File | Covers |
+|------|--------|
+| `test_config.rb` | Every config in `config/` loads; anything else given to Open is refused with a `/NOTIFY` instead of raising; the real Open branch of `osc_monitor.rb` changes nothing when it refuses |
+| `test_panes.rb` | Pagination loses nothing; labels survive the trip to the UI; the flat-or-three-panes rule; Favorites first in the group pane; how pack indexes are cached |
+| `test_packs.rb` | Every installed pack: grouping, files, credit files, pane rule, attribution export, and that no page sent to the UI nears a UDP datagram |
+| `test_dice.rb` | The dice pool is resolved and never empty, saved and loaded correctly, kept current by the UI, and the real `play_drum` rolls on every active beat |
+| `test_names.rb` | No function is defined twice, and none uses a name Sonic Pi already has |
+| `test_index.py` | The indexer's file-name rule across every pack's id format, the shared-prefix strip, and every installed pack's `index.json` against its files |
+| `test_fetch.py` | Every way a download can stop, then a resume that reproduces the file byte for byte (offline: a fake server stands in for S3) |
+
+Sample packs are not in git, so pack checks run over whatever is installed and
+are skipped when nothing is.
+
+## Requirements and overrides
+
+- Sonic Pi installed — its samples and Ruby sources are read. Set
+  `SONIC_PI_APP=/path/to/Sonic Pi.app` if it is not in `/Applications`.
+- `BANDSTAND_SAMPLES=/path/` if packs live outside `samples/` (as `:smp_path`
+  allows).
+
+## Writing one
+
+```ruby
+require_relative "helper"
+
+section "what this proves" do
+  check("a readable claim", actual, expected)
+end
+
+finish
+```
+
+- **Test rules, not counts.** "Every recording has its credit file" holds for the
+  next pack too; "Joe Smith has 191 recordings" breaks when anything changes.
+- **When behaviour is changed on purpose, change its test in the same commit.**
+  A test that pins a bug as the expected result is worse than none.
+- The libraries are evaluated in a scope of their own, so locals in a test
+  cannot be overwritten by library code that assigns the same name.
+- Sonic Pi's rings are not Arrays — the helper's `FakeRing` refuses `<<`,
+  `reject` and the rest just as Sonic Pi does. Keep it that way.
