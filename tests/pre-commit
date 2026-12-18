@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Bandstand pre-commit hook: refuses the commit unless every test passes.
+#
+# Install it once per clone -- git does not carry hooks -- and again after
+# changing this file, since the installed copy does not follow it:
+#   cp tests/pre-commit .git/hooks/pre-commit
+#
+# It tests exactly what is being committed -- the staged files, copied to a
+# temporary folder -- not the working tree, so an unstaged fix cannot let a
+# broken commit through, and an unstaged mistake cannot block a good one.
+# Works from the terminal and from VS Code's Commit button alike.
+#
+# Skip it once, deliberately:  git commit --no-verify
+exec 1>&2                     # git and VS Code show a hook's stderr
+set -u
+
+top=$(git rev-parse --show-toplevel) || exit 1
+snap=$(mktemp -d "${TMPDIR:-/tmp}/bandstand-commit.XXXXXX") || exit 1
+trap 'rm -rf "$snap"' EXIT
+
+# Every staged file except the .wav recordings: no test reads them, and they
+# are ~120 MB to copy on every commit. Honours GIT_INDEX_FILE, which git sets
+# for `commit -a` and `commit <paths>`.
+git ls-files -z -- ':!:*.wav' | git checkout-index -z --stdin --prefix="$snap/" || exit 1
+
+if [ ! -x "$snap/tests/run" ]; then
+  echo "pre-commit: this commit has no tests/run, so nothing can vouch for it."
+  echo "Nothing was committed. To commit anyway: git commit --no-verify"
+  exit 1
+fi
+
+# Sample packs are not in git: point the tests at the real ones.
+export BANDSTAND_SAMPLES="${BANDSTAND_SAMPLES:-$top/samples/}"
+
+echo "pre-commit: testing the staged files..."
+if ! "$snap/tests/run"; then
+  echo
+  echo "pre-commit: tests failed -- nothing was committed."
+  echo "Run tests/run -v to see why. To commit anyway: git commit --no-verify"
+  exit 1
+fi

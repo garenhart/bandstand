@@ -123,7 +123,7 @@ eval_file lib_path + 'lib-name.rb'
 
 **OSC debugging**: Set `use_osc_logging true` at the top of `osc_monitor.rb`.
 
-**Run the tests** before committing: `tests/run` (all, a few seconds) or `tests/run panes dice` (by name). They load the real libraries outside Sonic Pi behind stand-ins for its API, so they catch logic errors and crashes, never timing or sound. When behavior changes on purpose, change its test in the same commit. See [tests/README.md](tests/README.md).
+**Run the tests** before committing: `tests/run` (all, a few seconds) or `tests/run panes dice` (by name). They load the real libraries outside Sonic Pi behind stand-ins for its API, so they catch logic errors and crashes, never timing or sound. When behavior changes on purpose, change its test in the same commit. A pre-commit hook (`cp tests/pre-commit .git/hooks/pre-commit`, once per clone) runs them on the staged files and refuses a failing commit; never bypass it with `--no-verify` unasked. See [tests/README.md](tests/README.md).
 
 **Test a config change** (opening it from the UI does the same, warming its samples first):
 ```ruby

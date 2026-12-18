@@ -9,6 +9,18 @@ tests/run -v           # full output
 Exits non-zero if anything fails. Runs in a few seconds with the macOS system
 `ruby` (2.6) and `python3` (3.8+); nothing to install.
 
+## Before every commit
+
+```bash
+cp tests/pre-commit .git/hooks/pre-commit   # once per clone
+```
+
+The hook runs the tests on exactly what is being committed (the staged files,
+not the working folder) and refuses the commit if any fail, from the terminal
+or VS Code's Commit button alike. Git does not carry hooks, so a fresh clone
+needs that line again, and so does any change to `tests/pre-commit`.
+`git commit --no-verify` skips it once, deliberately.
+
 ## What they do — and don't
 
 The Ruby tests load the real `lib/*.rb` outside Sonic Pi. [`helper.rb`](helper.rb)
