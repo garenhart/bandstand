@@ -22,6 +22,76 @@ define :readJSON do |file_name|
     # return  MultiJson.load(file) # this works as well
 end
 
+# Why a parsed JSON value cannot be opened as a Bandstand config, or nil if it
+# can.
+#
+# The Open dialog lists every .json in the config folder and its `extension`
+# is already *.json, so filtering cannot keep a stray file out. Without this
+# check, opening one raised NoMethodError out of ensure_defaults inside the
+# :osc_monitor live loop -- and in Sonic Pi that kills the thread, so every
+# control stopped responding for the rest of the session.
+#
+# The check goes past the top-level skeleton to the fields the live loops read
+# unguarded on every beat: tempo, the drum count and tempo_factor, each drum's
+# sample, beats and range, and the bass and chord pattern and tonics. A file
+# with the right sections but junk inside would not fail here in :osc_monitor
+# at all -- it would fail later in a drum or cue loop, where nothing on the
+# Open path can catch it and the loop simply stops sounding. Every config in
+# config/ carries all of these, so the check rejects none of them.
+define :config_problem do |data|
+  return "not a JSON object" unless data.is_a?(Hash)
+  missing = %w[solo bass chord drums].reject { |k| data[k].is_a?(Hash) }
+  return "no #{missing.join(', ')} section" unless missing.empty?
+  return "no tempo" unless data['tempo'].is_a?(Numeric)
+  drums = data['drums']
+  return "no drum count" unless drums['count'].is_a?(Integer)
+  return "no drum tempo_factor" unless drums['tempo_factor'].is_a?(Numeric)
+  %w[kick snare cymbal].each do |d|
+    node = drums[d]
+    return "no #{d} drum" unless node.is_a?(Hash)
+    return "#{d} has no sample" unless node['sample'].is_a?(String)
+    return "#{d} has no beats" unless node['beats'].is_a?(String)
+    r = node['range']
+    return "#{d} has no range" unless r.is_a?(Array) && r.length == 2
+  end
+  %w[bass chord].each do |sec|
+    %w[pattern tonics].each do |k|
+      return "#{sec} has no #{k}" unless data[sec][k].is_a?(Array)
+    end
+  end
+  nil
+end
+
+# Loads a config chosen in the Open dialog, or returns nil and says why.
+#
+# Returning nil rather than raising is the point: the caller leaves the running
+# arrangement exactly as it was. The reason goes to the tablet as a
+# notification, since nobody is watching the Sonic Pi log mid-set.
+#
+# Catches StandardError rather than Exception, so Sonic Pi's own thread
+# control is never swallowed. That still covers everything a bad file can
+# raise: a missing or unreadable path, a directory, malformed JSON, and
+# anything ensure_defaults trips over in a file that passed the shape check.
+define :load_config do |file_name|
+  name = File.basename(file_name.to_s)
+  problem = nil
+  begin
+    data = readJSON(file_name)
+    problem = config_problem(data)
+    return ensure_defaults(data) unless problem
+  rescue JSON::ParserError
+    problem = "not valid JSON"
+  rescue StandardError => e
+    problem = "could not be read (#{e.class})"
+  end
+  puts "load_config: #{name}: #{problem}"
+  # triangle-exclamation, not the alert-circle once planned: that name does
+  # not exist in the Font Awesome 6 Open Stage Control ships, and would have
+  # shown a blank icon.
+  osc_ctrl "/NOTIFY", "triangle-exclamation", "#{name} is not a config: #{problem}"
+  nil
+end
+
 # insert suffix into file name before extension
 define :suffix_filename do |file_name, suffix|
     extension = File.extname(file_name)

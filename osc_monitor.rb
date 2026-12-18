@@ -169,21 +169,35 @@ live_loop :osc_monitor do
   token = parse_addr addr
 
   if token[1] == "open"
-    cfgFile = n[0]
-    cfg = initJSON(cfgFile)
-    bass_rec = false
-    chord_rec = false
-    set :bass_rec, bass_rec
-    set :chord_rec, chord_rec
-    # Warm before init_time_state: the loops keep playing the previous config
-    # for these few hundred ms, then switch to one whose samples are already
-    # resident. Warming after would hand them a cold config to play.
-    warm_drum_samples cfg
-    # update time state FIRST for immediate tempo/state sync across threads
-    init_time_state cfg
-    # init osc controls twice to avoid blank instruments
-    init_osc_controls cfg
-    init_osc_controls cfg
+    # load_config returns nil for a file that is not a config, having already
+    # told the tablet why. Nothing below runs then: the arrangement keeps
+    # playing, the record flags stay as they were, and cfgFile -- which Save
+    # writes to -- still names the file that is actually loaded. It used to be
+    # assigned before the load, which would have pointed the next Save at the
+    # rejected file.
+    new_cfg = load_config(n[0])
+    if new_cfg
+      cfgFile = n[0]
+      cfg = new_cfg
+      bass_rec = false
+      chord_rec = false
+      set :bass_rec, bass_rec
+      set :chord_rec, chord_rec
+      # Warm before init_time_state: the loops keep playing the previous config
+      # for these few hundred ms, then switch to one whose samples are already
+      # resident. Warming after would hand them a cold config to play.
+      warm_drum_samples cfg
+      # update time state FIRST for immediate tempo/state sync across threads
+      init_time_state cfg
+      # init osc controls twice to avoid blank instruments
+      init_osc_controls cfg
+      init_osc_controls cfg
+    else
+      # The Open widget is showing the rejected file's name; put the loaded
+      # one back. This cannot echo into a second "open": Open Stage Control
+      # applies a received value with send: false.
+      osc_ctrl "/open", cfgFile
+    end
   else
     t = token[1].split("_")[0]
     handle_osc token, t, n, cfg, cfgFile
