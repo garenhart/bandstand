@@ -157,7 +157,7 @@ you save an arrangement that uses pack samples, Bandstand writes
 | Port already in use | Make sure nothing else holds `7777` or `8000`. |
 | Loaded `osc_monitor.rb` directly and it errored | Always load **`bandstand.rb`** — the wrapper avoids a buffer overflow. |
 | Warning: *"… is not a config"* | You opened a JSON file that isn't an arrangement. Nothing changed and the current one keeps playing; pick a file from `config/`. |
-| A fetched pack is missing from the sample picker | Check `scripts/fetch_pack.py --list` shows the pack as `installed, indexed`, then run `bandstand.rb` again. Still missing? Restart Sonic Pi: Bandstand looked while the pack was still unpacking, and remembers it as empty for the session. |
+| A fetched pack is missing from the sample picker | Check `scripts/fetch_pack.py --list` shows the pack as `installed, indexed`, then run `bandstand.rb` again. |
 | A pack shows a single `(ungrouped)` row | The indexer did not recognise the pack's file names. Update your clone, run `scripts/index_samples.py <pack>`, then restart Sonic Pi. |
 
 ## License

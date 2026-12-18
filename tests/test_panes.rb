@@ -108,9 +108,13 @@ section "pack indexes: a new pack shows on the next listing, a re-indexed one wa
   index_with = ->(folder) { JSON.generate('folders' => { folder => { 'count' => 1,
     'items' => [{ 'id' => 'a_1', 'label' => 'A', 'clips' => [["001 @ 0:01", "a_1_001_00-00-01.wav"]] }] } }) }
   check("before fetching: not listed", sample_group_pairs.map(&:last).include?("t-new/f"), false)
-  # fetch_pack.py unpacks and indexes in one go; bandstand.rb re-sends the
-  # group list every time it is run.
+  # fetch_pack.py unpacks first and indexes last, and the group list can be
+  # sent in between: bandstand.rb sends it every run, and so does Open.
   FileUtils.mkdir_p(root + "t-new")
+  check("mid-fetch, folder but no index yet: not listed", sample_group_pairs.map(&:last).include?("t-new/f"), false)
+  File.write(root + "t-new/index.json", '{"folders": {"f": {"cou')
+  check("mid-fetch, index half-written: not listed, nothing raised",
+        (sample_group_pairs.map(&:last).include?("t-new/f") rescue :raised), false)
   File.write(root + "t-new/index.json", index_with.("f"))
   check("after fetching: listed on the next run, no restart", sample_group_pairs.map(&:last).include?("t-new/f"), true)
   File.write(root + "t-new/index.json", index_with.("g"))

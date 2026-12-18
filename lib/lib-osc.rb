@@ -47,11 +47,16 @@ end
 # Loads <smp_path>/<pack>/index.json, or nil when the pack has no index.
 # Held in a Ruby global rather than Time State: the parsed index is a few MB
 # and Time State would copy it on every get. UI path only, never a live loop.
+# Only a loaded index is kept. fetch_pack.py unpacks before it indexes, and
+# the group list can be sent in between (by re-running bandstand.rb, or an
+# Open): a missing or half-written index is looked for again next time rather
+# than remembered, which hid the finished pack until Sonic Pi restarted.
 define :sample_index do |pack|
   $bandstand_index ||= {}
   unless $bandstand_index.key?(pack)
     path = get(:smp_path) + pack.to_s + "/index.json"
-    $bandstand_index[pack] = File.exist?(path) ? (readJSON(path) rescue nil) : nil
+    idx = File.exist?(path) ? (readJSON(path) rescue nil) : nil
+    $bandstand_index[pack] = idx if idx
   end
   $bandstand_index[pack]
 end
