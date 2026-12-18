@@ -24,18 +24,20 @@ set :ss_path, "/Users/username/dev/bandstand/"
 
 Libraries are loaded in `osc_monitor.rb` in dependency order. This matters — do not reorder:
 
-1. `lib-util.rb` — string/ring utilities
-2. `lib-io.rb` — `initJSON`, `writeJSON`
-3. `lib-fav.rb` — favorites/sample management
-4. `lib-sample.rb` — custom sample warm-up (`warm_sample`, `warm_drum_samples`)
+1. `lib-util.rb` — string/ring utilities, sample-reference helpers (`cfg_sample_path`, `dice_paths_for`), pane pagination constants
+2. `lib-io.rb` — JSON I/O (`initJSON`, `load_config`, `write_unique_JSON`); loads `lib-defaults.rb` (`ensure_defaults`) itself
+3. `lib-fav.rb` — favorites lists (`add_fav_inst`, `remove_fav_inst`, `prev_fav`, `next_fav`)
+4. `lib-sample.rb` — custom samples: warm-up (`warm_sample`, `warm_drum_samples`), dice pool (`refresh_dice_paths`), attribution export
 5. `lib-fx.rb` — `fx_chain()` effects processing
-6. `lib-init.rb` — config initialization and state management
+6. `lib-state.rb` — config → real-time state (`init_time_state`, `init_drum_component`, tonics and patterns)
 7. `lib-osc-animation.rb` — Processing communication via `osc_anim`
 8. `lib-play.rb` — core playback engine (drums, bass, chord, solo)
-9. `lib-osc.rb` — OSC handlers for Open Stage Control
-10. `lib-dyn-live_loop.rb` — `runLoop` / `stopLoop`
-11. `lib-chord-gen.rb` — chord generation
-12. `lib-mon.rb` — monitors/live loops entry point
+9. `lib-osc.rb` — outbound UI updates (`osc_ctrl`, `init_osc_controls`) and the sample-pack browsing panes
+10. `lib-dyn-live_loop.rb` — `runLoop` / `stopLoop` (defined; nothing calls them at present)
+11. `lib-chord-gen.rb` — chord generation; loads `lib-modes.rb` (extra scales and chords)
+12. `lib-mon.rb` — inbound OSC dispatch (`handle_osc`, `drum_mon`, `fx_mon`)
+
+`lib-defaults.rb` runs at position 2, so anything `ensure_defaults` calls must be defined in `lib-util.rb`. A later definition happens to work at runtime (the first `initJSON` runs after every `eval_file`), which is what makes the mistake easy to miss.
 
 ## Configuration System
 
@@ -50,29 +52,31 @@ Configs are JSON files in `config/`. `_default.json` is the base template. Named
 }
 ```
 - **Effects arrays**: `[["reverb", room_size, mix], ["compressor", [attack, ...], [threshold, ...]]]`
-- **Drum beats**: 16-character string of `"0"`/`"1"` per drum instrument
+- **Drum beats**: a string of `"0"`/`"1"`, one character per step (`drums.count`, 16 by default)
+- **Drum `sample`**: a built-in name (`bd_tek`) or a pack path relative to `:smp_path` (`loc-fma/one_shots/<file>.wav`); the `/` tells them apart. `dice: true` plays a random favorite on every active beat
 - **`fav` arrays**: curated synth/sample lists shown in UI dropdowns
+- **Keys starting with `_`** (`_path`, `_dice_paths`) are derived on load by `ensure_defaults` and stripped on save by `compact_json` — never keep saved data in one
 
-Load a config: `cfg = initJSON(config_path + "filename.json")`
+Startup loads `_default.json` with `cfg = initJSON(config_path + "_default.json")`. The UI's Open goes through `load_config`, which asks `config_problem` first and refuses anything that is not an arrangement, telling the UI why via `/NOTIFY` and leaving the running config untouched — an exception on that path would kill `:osc_monitor` and with it all UI control. Save (`write_unique_JSON`) never overwrites: it writes a numbered copy beside the open file (`summer_01.json`), plus `<name>_attributions.txt` when the arrangement can reach custom samples.
 
 ## Real-Time State Pattern
 
 Sonic Pi's global state coordinates live loops and UI updates:
 ```ruby
-set :drums_state, cfg['drums']    # initialize from config
-rt_drums = get(:drums_state)      # read inside live loops for real-time changes
+set :drums, cfg['drums']    # initialize from config (init_time_state_drums)
+rt_drums = get(:drums)      # read inside live loops for real-time changes
 ```
-Key state variables: `:bass_state`, `:chord_state`, `:drums`, `:tempo`, `:ctrl_ip`, `:ctrl_port`, `:anim_ip`, `:anim_port`.
+Key state variables: `:tempo`, `:beat`, `:drums`, `:bass_state`, `:chord_state`, `:bass_rec`, `:chord_rec`, `:ctrl_ip`/`:ctrl_port`, `:anim_ip`/`:anim_port`, plus `:lib_path`, `:smp_path` and `:warmed_samples` (sample buffers already loaded).
 
 The `auto` flag on each instrument section controls whether loops read real-time state (`get(...)`) or use cached values — this is how UI changes take effect without stopping loops.
 
-## Dynamic Live Loop System
+## Live Loops
 
-```ruby
-runLoop("loop_name") { /* loop body */ }
-stopLoop("loop_name")
-```
-Each instrument (bass, chord, drums/kick/snare/cymbal, solo, cue) runs in its own named live loop. All loops sync on `:tick` emitted by `play_cue`. Stopping/starting loops is avoided in favor of toggling state flags.
+`osc_monitor.rb` declares ten fixed live loops. `:the_cue` runs `play_cue`, which emits `cue :tick` once per beat, and must stay declared after every other loop that syncs (the code says so in capitals). The beat loops (`:drum_kick`, `:drum_snare`, `:drum_cymbal`, `:bass`, `:chord`) `sync :tick`; the event loops (`:midi_solo`, `:midi_bass`, `:midi_chord`, `:osc_monitor`) sync on incoming MIDI and OSC. Loops are never stopped or restarted: behavior changes by toggling state flags.
+
+An uncaught exception inside a live loop ends that loop for the rest of the session. In `:osc_monitor` that silently ends all UI control while the music plays on, so its handlers must degrade gracefully rather than raise.
+
+`lib-dyn-live_loop.rb` defines `runLoop(name, fn)` / `stopLoop(name)` for creating loops on the fly; nothing uses them at present.
 
 ## OSC Communication
 
@@ -86,7 +90,20 @@ osc_ctrl "/synths", json_string   # populate UI dropdowns
 - `/drum` — `instrument:String, amp:Float, beat_on:Int, on:Int`
 - `/key` — `instrument:String, note:Int, amp:Float`
 
-**Inbound from UI**: OSC handlers in `lib-osc.rb` update global state via `set`.
+**Inbound from UI**: `live_loop :osc_monitor` (in `osc_monitor.rb`) syncs on `/osc:<ctrl_ip>:<ctrl_port>/**`, handles `/open` itself and passes everything else to `handle_osc` in `lib-mon.rb`, whose handlers update `cfg` and global state via `set`. Open Stage Control applies values Sonic Pi sends with `send: false`, so they are never echoed back.
+
+**Notifications**: `osc_ctrl "/NOTIFY", icon, text` shows a toast in the UI. Icons are Font Awesome 6 Free names (`triangle-exclamation`, `folder-plus`, `dice`); older names such as `alert-circle` are not in the set.
+
+## Custom Sample Packs
+
+Library of Congress [Citizen DJ](https://citizen-dj.labs.loc.gov) packs, listed in `sample_packs.json` at the repo root — not in `config/`, whose every `.json` the Open dialog offers.
+
+- `scripts/fetch_pack.py <pack>` downloads, unpacks into `samples/<pack>/` and indexes; `--list` shows each pack's status. An interrupted download resumes when the same command is run again. Stdlib Python only.
+- `samples/` is gitignored. `:smp_path` in `init.rb` can move it (an external drive), and a pack folder may be a symlink.
+- `scripts/index_samples.py` writes each pack's `index.json`, grouping `<title>_<id>_<seq>_<hh-mm-ss>.wav` files by source recording, so Sonic Pi never lists a 4,000-file folder at performance time and no pane payload nears UDP's ~64 KB limit. A file that does not match lands in a single `(ungrouped)` item — the sign of a new naming scheme.
+- **Warm before state.** `warm_drum_samples` loads buffers and onset data at startup, on Open, on sample select and when `random` is switched on — always before the state the loops read. A cold sample is loaded on another thread and its hit fires late.
+- **Dice draws only from a drum's favorites**, because favorites are already warm. Do not widen the pool to unwarmed samples: one excerpt is ~7.7 MB resident.
+- **Browsing panes paginate.** An Open Stage Control switch has no scrollbar and an 8px row floor, so panes show 24 entries plus page arrows, and the modal's `popupHeight: 400` is load-bearing. See the comments above `pane_page_size` in `lib-util.rb` and `folder_flat?` in `lib-osc.rb` before changing either.
 
 ## Effects Chain
 
@@ -106,10 +123,11 @@ eval_file lib_path + 'lib-name.rb'
 
 **OSC debugging**: Set `use_osc_logging true` at the top of `osc_monitor.rb`.
 
-**Test a config change**:
+**Test a config change** (opening it from the UI does the same, warming its samples first):
 ```ruby
-cfg = initJSON(config_path + "test_config.json")
-init_osc_controls cfg, true  # true = reinitialize
+cfg = load_config(config_path + "test_config.json")  # nil, with a /NOTIFY, if it is not a config
+init_time_state cfg          # the state the live loops read
+init_osc_controls cfg, true  # true = also resend the synth, sample-group and fx lists
 ```
 
 ## Performance

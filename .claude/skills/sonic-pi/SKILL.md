@@ -221,6 +221,13 @@ control s, note: 72          # Slides over 1 beat
 # Every controllable opt has a _slide counterpart
 ```
 
+## Pitfalls
+
+- **Rings are not Arrays.** `ring`, `scale`, `chord`, `sample_groups` and `sample_names` return an `SPVector`, whose `map` returns another ring and which has no `<<`, `reject` and other Array methods. The error reads "doesn't know a function called <<". Call `.to_a` first.
+- **`define` refuses names Sonic Pi already uses** — about 890 methods, undocumented internals included (`resolve_sample_path` is one). It raises "A function called … is already part of Sonic Pi's core API"; check a new name against Sonic Pi's `lib/` before using it.
+- **An uncaught exception ends its `live_loop`** for the rest of the session; nothing restarts it until the code is run again. Rescue inside loops that must keep running.
+- **Loading is lazy.** The first `sample` of a file loads it, and the first use of `onset:` runs onset analysis (a subprocess; 9 ms for a built-in, ~60 ms for a 30 s file). Preload with `load_sample` / `sample_buffer(path).onsets` before timing matters.
+
 ## Useful Functions
 ```ruby
 sample_duration :loop_amen   # Duration in beats

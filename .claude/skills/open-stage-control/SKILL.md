@@ -119,7 +119,7 @@ Open Stage Control has 3 modules:
 
 ### Button-Specific
 - `on` / `off` — Values for active/inactive states
-- `mode` — `"toggle"` or `"momentary"` (tap)
+- `mode` — `"toggle"` (on/off switch, the default), `"push"` (press & release), `"momentary"` (no release, no value sent with the address) or `"tap"` (no release, sends `on`)
 - `colorWidget` / `colorFill` — Button colors
 
 ### Switch-Specific
@@ -131,11 +131,13 @@ Open Stage Control has 3 modules:
 ### Slider/Fader-Specific
 - `range` — `{"min": 0, "max": 1}` or with steps
 - `steps` — Snap to N positions
+- `decimals` — Precision of the sent value, and with it the drag message rate: a value is only re-sent when it changes at that precision, so `decimals: 1` on a 0–1 range caps a full drag at ~10 messages. Lower it to cut traffic to a slow client
 
 ### XY Pad-Specific
 - `pointSize` — Size of points
 - `rangeX` / `rangeY` — Value ranges per axis
-- `snap` — Return to center on release
+- `snap` — Touching anywhere makes the points jump to the touch position (by default they are dragged from where they are)
+- `spring` — Return to the `default` value on release
 
 ## Scripting
 
@@ -281,10 +283,19 @@ A session is a single JSON object with a root widget containing children:
 }
 ```
 
+## Pitfalls
+
+- **Received values are not echoed.** A value arriving over OSC is applied with `send: false`, so setting a widget from Sonic Pi never bounces back as a new message.
+- **`/NOTIFY icon text`** is a built-in command that shows a toast. Icons are Font Awesome 6 Free names (`triangle-exclamation`, `circle-exclamation`, `folder-plus`, `dice`); older names such as `alert-circle` are not in the set.
+- **A `switch` has no scrollbar.** It clips its own overflow, and rows have a minimum height, so a long list silently loses its tail. Paginate or use a `dropdown`.
+- **`expand: true` overrides `width`.** It applies `flex: 1`, so a declared width only acts as a minimum. Set `expand: false` for a fixed width.
+- **`popupWidth` / `popupHeight` are read once**, when the modal is built; an expression there will not update. Drive a changing size through the `css` property, which is reactive.
+- **Nudging a widget in the editor** inside a flex panel can append `-Infinity` to its `top`/`left` (`auto-Infinity-Infinity`). Those values only matter under `layout: default`; reset them to `auto` when they appear.
+
 ## Bandstand Integration
 
 In this project, Open Stage Control communicates with Sonic Pi on port 7777:
-- UI widgets send OSC messages that `osc_monitor.rb` handles
+- UI widgets send OSC messages that the `:osc_monitor` loop in `osc_monitor.rb` receives; it handles `/open` and dispatches the rest to `handle_osc` in `lib/lib-mon.rb`
 - Sonic Pi sends back values via `osc_ctrl(path, *args)` to update UI state
-- The session file is [osc_controller.json](../../osc_controller.json)
-- Theme CSS is [osc_controller_theme.css](../../osc_controller_theme.css)
+- The session file is [osc_controller.json](../../../osc_controller.json)
+- Theme CSS is [osc_controller_theme.css](../../../osc_controller_theme.css)

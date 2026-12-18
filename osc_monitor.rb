@@ -172,9 +172,10 @@ live_loop :osc_monitor do
     # load_config returns nil for a file that is not a config, having already
     # told the tablet why. Nothing below runs then: the arrangement keeps
     # playing, the record flags stay as they were, and cfgFile -- which Save
-    # writes to -- still names the file that is actually loaded. It used to be
-    # assigned before the load, which would have pointed the next Save at the
-    # rejected file.
+    # names its numbered copy after, in the same folder -- still names the file
+    # that is actually loaded. It used to be assigned before the load, so the
+    # next Save would have filed the running arrangement under the rejected
+    # file's name and folder.
     new_cfg = load_config(n[0])
     if new_cfg
       cfgFile = n[0]

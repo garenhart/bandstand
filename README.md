@@ -7,6 +7,7 @@ A real-time music **performance system**. A touch/mouse UI drives a live Sonic P
 - 🎹 MIDI input for live solo / bass / chord recording
 - 🌈 Optional music-synced visuals in Processing
 - 💾 Save and recall complete arrangements as JSON configs
+- 🥁 Library of Congress sample packs for the drums — browse thousands of clips, roll a random favorite on every beat, and save the credits with the arrangement
 
 ## How it fits together
 
@@ -35,6 +36,7 @@ flowchart LR
 | **Sonic Pi** | 3.3.0 | <https://sonic-pi.net/> |
 | **Open Stage Control** | 1.27 | <https://openstagecontrol.ammd.net/> |
 | **Processing** *(optional)* | 4.0 | <https://processing.org/> |
+| **Python 3** *(optional, for sample packs)* | 3.8 | <https://www.python.org/> — macOS ships one with the Xcode Command Line Tools |
 
 If you use Processing, also install the `oscP5` and `controlP5` libraries via
 **Sketch → Import Library → Manage Libraries…**
@@ -53,8 +55,11 @@ bandstand/
 ├── osc_controller.json      # Open Stage Control layout
 ├── osc_controller.js        # Open Stage Control custom module
 ├── osc_controller_theme.css # Open Stage Control theme
+├── sample_packs.json        # the sample packs you can fetch (see step 5)
 ├── config/                  # arrangements (_default.json is loaded on start)
-└── lib/                     # Sonic Pi libraries
+├── lib/                     # Sonic Pi libraries
+├── scripts/                 # fetch_pack.py, index_samples.py and session-file tools
+└── samples/                 # downloaded sample packs (created on first fetch, not in git)
 ```
 
 ## 3. Configure
@@ -109,7 +114,35 @@ Start the components **in this order**:
 On Run, Sonic Pi loads `config/_default.json`, populates the UI dropdowns, and starts the live
 loops. Adjust anything in the Open Stage Control UI and you'll hear it change in real time.
 
-> Load a saved arrangement from the **config** menu in the UI, or save the current one with **Save**.
+> Open a saved arrangement with the file button in the UI — it shows the current arrangement's name. **Save** never overwrites: it writes a numbered copy beside the open file (`summer_01.json`).
+
+## 5. Add sample packs (optional)
+
+Besides Sonic Pi's built-in samples, the drums can play Library of Congress
+[Citizen DJ](https://citizen-dj.labs.loc.gov) sample packs. Each is hundreds of
+megabytes, so they are downloaded rather than kept in the repo:
+
+```bash
+scripts/fetch_pack.py --list          # every pack, its size, rights and status
+scripts/fetch_pack.py loc-edison      # download, unpack and index one pack
+```
+
+If a download is interrupted, run the same command again: it picks up where it
+stopped. Then **restart Sonic Pi** and run `bandstand.rb` — the pack list is read
+once per Sonic Pi session.
+
+In each drum's sample picker the installed packs follow Sonic Pi's own groups:
+choose a pack folder, then a recording (one-shots only), then a clip. The **dice**
+button plays a random favorite on every active beat.
+
+Packs go in `samples/`, which git ignores. To keep them elsewhere — an external
+drive, say — add `set :smp_path, "/absolute/path/"` to `init.rb`, or make
+`samples/<pack>` a symlink.
+
+**Rights.** Three packs are public domain; `--list` marks the rest `unverified`,
+so read the collection's page before publishing anything made with them. When
+you save an arrangement that uses pack samples, Bandstand writes
+`<name>_attributions.txt` beside it with each recording's credit.
 
 ## Troubleshooting
 
@@ -121,6 +154,9 @@ loops. Adjust anything in the Open Stage Control UI and you'll hear it change in
 | No visuals | Verify `oscP5` + `controlP5` are installed and the sketch's port matches `:anim_port` (8000). |
 | Port already in use | Make sure nothing else holds `7777` or `8000`. |
 | Loaded `osc_monitor.rb` directly and it errored | Always load **`bandstand.rb`** — the wrapper avoids a buffer overflow. |
+| Warning: *"… is not a config"* | You opened a JSON file that isn't an arrangement. Nothing changed and the current one keeps playing; pick a file from `config/`. |
+| A fetched pack is missing from the sample picker | Restart Sonic Pi, then check `scripts/fetch_pack.py --list` shows the pack as `installed, indexed`. |
+| A pack shows a single `(ungrouped)` row | The indexer did not recognise the pack's file names. Update your clone, then run `scripts/index_samples.py <pack>`. |
 
 ## License
 

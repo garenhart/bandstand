@@ -39,14 +39,28 @@ Stage Control is still running.
 | `set_amp {target, value}` | `/<target>_amp <float>` |
 | `set_instrument {target, name}` | `/<target>_inst <name>` (synth or sample) |
 | `set_beats {drum, pattern}` | `/<drum>_beats/<i> <bit>` per step, e.g. `"1000100010001000"` |
-| `load_config {path}` | `/open <abs path>` — loads a whole config |
+| `load_config {path}` | `/open <abs path>` — loads a whole config; a file that is not one is refused, and the reason arrives as `/NOTIFY` in `read_messages` |
 | `osc_send {address, args[]}` | raw escape hatch for any path |
 | `read_messages {address_filter?, limit?, clear?}` | reads OSC emitted back from Sonic Pi |
 | `status` | socket binding + sent/recv counts |
 
 ## Configuration
 
-Override via env vars (set in [`.mcp.json`](../../.mcp.json)):
+Register the server in a `.mcp.json` at the repo root. That file is gitignored,
+so each clone writes its own:
+
+```json
+{
+  "mcpServers": {
+    "bandstand-osc": {
+      "command": "python3",
+      "args": ["mcp/osc-bridge/server.py"]
+    }
+  }
+}
+```
+
+Override these with an `"env"` object in that entry:
 
 - `BAND_SEND_HOST` / `BAND_SEND_PORT` — Sonic Pi (default `127.0.0.1` / `4560`)
 - `BAND_BIND_HOST` / `BAND_BIND_PORT` — local bind = controller port to spoof (default `127.0.0.1` / `7777`)

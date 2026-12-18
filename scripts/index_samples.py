@@ -24,6 +24,7 @@ Library of Congress packs name files
     [item_name]_[item_id]_[sequence]_[timestamp].wav
 e.g. Beach_fma-178536_001_00-00-17.wav
      Off-the-record-interview-with-Abe-Somer-1986-07-31_jsmith000001_001_00-34-33.wav
+     12th-Street-rag_00694040_001_00-00-30.wav
 so clips are grouped on item_name + item_id. Anything that does not match
 falls back to one "(ungrouped)" item per folder, so arbitrary sample folders
 still index.

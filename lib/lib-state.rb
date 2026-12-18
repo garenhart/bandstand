@@ -1,6 +1,6 @@
 #######################
-# lib-init.rb
-# initialization/configuration library
+# lib-state.rb (formerly lib-init.rb)
+# config -> real-time state library
 # author: Garen H.
 #######################
 
