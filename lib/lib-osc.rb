@@ -203,10 +203,14 @@ end
 # The group pane's entries as [label, value]. Built-in group labels keep the
 # capitalisation build_json_choices gave them, so their rows are unchanged.
 define :sample_group_pairs do
+  # Favorites first. It is the row reached for most mid-set, and the list grows
+  # by two rows with every pack installed: with four packs it is 27 rows, one
+  # past a page, and in last place Favorites sat behind a page arrow.
+  pairs = [["^heart Favorites", "favorites"]]
   # .to_a first: sample_groups returns a ring, SPVector#map returns another
   # ring, and a ring has no "<<" -- Sonic Pi reports that as "doesn't know a
   # function called <<". Same for sample_names below.
-  pairs = sample_groups.to_a.map { |g| [split_and_capitalize(g.to_s, "_"), g.to_s] }
+  pairs.concat(sample_groups.to_a.map { |g| [split_and_capitalize(g.to_s, "_"), g.to_s] })
   installed_packs.each do |pack|
     idx = sample_index(pack)
     next unless idx && idx['folders']
@@ -216,14 +220,14 @@ define :sample_group_pairs do
       pairs << [label, value]
     end
   end
-  pairs << ["^heart Favorites", "favorites"]
   pairs
 end
 
 # Unlike the item and sample panes, /sample_groups is a single variable shared
 # by all three drums, so its page is global too: turning it in one drum's modal
-# turns it in the others. Harmless while the list fits one page, which it does
-# until a good thirty folders are installed.
+# turns it in the others. That only shows once the list passes pane_page_fit
+# (26 rows) -- 19 built-in groups, Favorites and two rows per pack, so from the
+# fourth pack on. Favorites leads the list so it is on page 1 regardless.
 define :init_osc_sample_groups do
   pairs = sample_group_pairs
   publish_pane "/sample_groups", nil, pairs, (get(:sample_groups_page) || 0), nil
