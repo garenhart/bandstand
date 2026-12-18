@@ -53,7 +53,7 @@ Configs are JSON files in `config/`. `_default.json` is the base template. Named
 ```
 - **Effects arrays**: `[["reverb", room_size, mix], ["compressor", [attack, ...], [threshold, ...]]]`
 - **Drum beats**: a string of `"0"`/`"1"`, one character per step (`drums.count`, 16 by default)
-- **Drum `sample`**: a built-in name (`bd_tek`) or a pack path relative to `:smp_path` (`loc-fma/one_shots/<file>.wav`); the `/` tells them apart. `dice: true` plays a random favorite on every active beat
+- **Drum `sample`**: a built-in name (`bd_tek`) or a pack path relative to `:smp_path` (`<pack>/one_shots/<file>.wav`); the `/` tells them apart. `dice: true` plays a random favorite on every active beat
 - **`fav` arrays**: curated synth/sample lists shown in UI dropdowns
 - **Keys starting with `_`** (`_path`, `_dice_paths`) are derived on load by `ensure_defaults` and stripped on save by `compact_json` — never keep saved data in one
 
@@ -100,10 +100,12 @@ Library of Congress [Citizen DJ](https://citizen-dj.labs.loc.gov) packs, listed 
 
 - `scripts/fetch_pack.py <pack>` downloads, unpacks into `samples/<pack>/` and indexes; `--list` shows each pack's status. An interrupted download resumes when the same command is run again. Stdlib Python only.
 - `samples/` is gitignored. `:smp_path` in `init.rb` can move it (an external drive), and a pack folder may be a symlink.
-- `scripts/index_samples.py` writes each pack's `index.json`, grouping `<title>_<id>_<seq>_<hh-mm-ss>.wav` files by source recording, so Sonic Pi never lists a 4,000-file folder at performance time and no pane payload nears UDP's ~64 KB limit. A file that does not match lands in a single `(ungrouped)` item — the sign of a new naming scheme.
+- `scripts/index_samples.py` writes each pack's `index.json`, grouping `<title>_<id>_<seq>_<hh-mm-ss>.wav` files by source recording, so Sonic Pi never lists a folder of thousands of files at performance time and no pane payload nears UDP's ~64 KB limit. A file that does not match lands in a single `(ungrouped)` item — the sign of a new naming scheme.
 - **Warm before state.** `warm_drum_samples` loads buffers and onset data at startup, on Open, on sample select and when `random` is switched on — always before the state the loops read. A cold sample is loaded on another thread and its hit fires late.
-- **Dice draws only from a drum's favorites**, because favorites are already warm. Do not widen the pool to unwarmed samples: one excerpt is ~7.7 MB resident.
+- **Dice draws only from a drum's favorites**, because favorites are already warm. Do not widen the pool to unwarmed samples: a loaded excerpt holds several megabytes.
 - **Browsing panes paginate.** An Open Stage Control switch has no scrollbar and an 8px row floor, so panes show 24 entries plus page arrows, and the modal's `popupHeight: 400` is load-bearing. See the comments above `pane_page_size` in `lib-util.rb` and `folder_flat?` in `lib-osc.rb` before changing either.
+- **Two panes or three.** A pack folder keeps its middle pane of source recordings only when picking one narrows the list; a small folder, or one whose recordings hold only a few clips each, is browsed flat (`pane_flat_max`, `pane_flat_ratio`). The folder's shape decides, never whether it holds excerpts or one-shots.
+- **Packs are content, not code.** Comments, tests and docs never name a pack, a recording or a figure measured on one: state the general rule, and use made-up examples (`my-pack/one_shots/Kick_x.wav`). Naming the format (Citizen DJ) is fine, and `sample_packs.json` lists real packs because that is its job.
 
 ## Effects Chain
 

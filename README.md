@@ -124,8 +124,8 @@ Besides Sonic Pi's built-in samples, the drums can play Library of Congress
 megabytes, so they are downloaded rather than kept in the repo:
 
 ```bash
-scripts/fetch_pack.py --list          # every pack, its size, rights and status
-scripts/fetch_pack.py loc-edison      # download, unpack and index one pack
+scripts/fetch_pack.py --list          # every pack: its id, size, rights and status
+scripts/fetch_pack.py <pack>          # download, unpack and index one, by id
 ```
 
 If a download is interrupted, run the same command again: it picks up where it
@@ -134,17 +134,19 @@ picker. A pack that is **re-indexed** while Bandstand is running needs a Sonic P
 restart: each pack's index is read once per session.
 
 In each drum's sample picker the installed packs follow Sonic Pi's own groups:
-choose a pack folder, then a recording (one-shots only), then a clip. The **dice**
+choose a pack folder, then a clip. A folder whose recordings each hold many
+clips adds a step between them: pick the recording first. The **dice**
 button plays a random favorite on every active beat.
 
 Packs go in `samples/`, which git ignores. To keep them elsewhere — an external
 drive, say — add `set :smp_path, "/absolute/path/"` to `init.rb`, or make
 `samples/<pack>` a symlink.
 
-**Rights.** Three packs are public domain; `--list` marks the rest `unverified`,
-so read the collection's page before publishing anything made with them. When
-you save an arrangement that uses pack samples, Bandstand writes
-`<name>_attributions.txt` beside it with each recording's credit.
+**Rights.** `--list` shows each pack's rights. Some are public domain; the rest
+are marked `unverified`, so read the collection's page before publishing
+anything made with them. When you save an arrangement that uses pack samples,
+Bandstand writes `<name>_attributions.txt` beside it with each recording's
+credit.
 
 ## Troubleshooting
 
