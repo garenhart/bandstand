@@ -36,6 +36,7 @@ Libraries are loaded in `osc_monitor.rb` in dependency order. This matters — d
 10. `lib-dyn-live_loop.rb` — `runLoop` / `stopLoop` (defined; nothing calls them at present)
 11. `lib-chord-gen.rb` — chord generation; loads `lib-modes.rb` (extra scales and chords)
 12. `lib-mon.rb` — inbound OSC dispatch (`handle_osc`, `drum_mon`, `fx_mon`)
+13. `lib-synths.rb` — custom synths (`load_custom_synths`), called once before the first config is read
 
 `lib-defaults.rb` runs at position 2, so anything `ensure_defaults` calls must be defined in `lib-util.rb`. A later definition happens to work at runtime (the first `initJSON` runs after every `eval_file`), which is what makes the mistake easy to miss.
 
@@ -55,7 +56,8 @@ Configs are JSON files in `config/`. `_default.json` is the base template. Named
 - **Drum beats**: a string of `"0"`/`"1"`, one character per step (`drums.count`, 16 by default)
 - **Drum `sample`**: a built-in name (`bd_tek`) or a pack path relative to `:smp_path` (`<pack>/one_shots/<file>.wav`); the `/` tells them apart. `dice: true` plays a random favorite on every active beat
 - **`fav` arrays**: curated synth/sample lists shown in UI dropdowns
-- **Keys starting with `_`** (`_path`, `_dice_paths`) are derived on load by `ensure_defaults` and stripped on save by `compact_json` — never keep saved data in one
+- **Synth names**: any name in `synth_names`, built-in or custom. `ensure_defaults` swaps a name Sonic Pi does not know for a built-in (`fallback_synth`), keeps the original in `_missing_synth`, and `initJSON`/`load_config` say so via `/NOTIFY` — a config written for the custom synths still plays on a machine without them
+- **Keys starting with `_`** (`_path`, `_dice_paths`, `_missing_synth`) are derived on load by `ensure_defaults` and stripped on save by `compact_json` — never keep saved data in one
 
 Startup loads `_default.json` with `cfg = initJSON(config_path + "_default.json")`. The UI's Open goes through `load_config`, which asks `config_problem` first and refuses anything that is not an arrangement, telling the UI why via `/NOTIFY` and leaving the running config untouched — an exception on that path would kill `:osc_monitor` and with it all UI control. Save (`write_unique_JSON`) never overwrites: it writes a numbered copy beside the open file (`summer_01.json`), plus `<name>_attributions.txt` when the arrangement can reach custom samples.
 
@@ -106,6 +108,16 @@ Library of Congress [Citizen DJ](https://citizen-dj.labs.loc.gov) packs, listed 
 - **Browsing panes paginate.** An Open Stage Control switch has no scrollbar and an 8px row floor, so panes show 24 entries plus page arrows, and the modal's `popupHeight: 400` is load-bearing. See the comments above `pane_page_size` in `lib-util.rb` and `folder_flat?` in `lib-osc.rb` before changing either.
 - **Two panes or three.** A pack folder keeps its middle pane of source recordings only when picking one narrows the list; a small folder, or one whose recordings hold only a few clips each, is browsed flat (`pane_flat_max`, `pane_flat_ratio`). The folder's shape decides, never whether it holds excerpts or one-shots.
 - **Packs are content, not code.** Comments, tests and docs never name a pack, a recording or a figure measured on one: state the general rule, and use made-up examples (`my-pack/one_shots/Kick_x.wav`). Naming the format (Citizen DJ) is fine, and `sample_packs.json` lists real packs because that is its job.
+
+## Custom Synths
+
+SuperCollider synths in `synthdefs/` (see its README), adapted from SCLOrkSynths. **That folder is GPL-3.0**, unlike the rest of the repo.
+
+- `synthdefs/synths.scd` is the source. Building it (`/Applications/SuperCollider.app/Contents/MacOS/sclang synthdefs/synths.scd`) writes `compiled/bandstand-<name>.scsyndef` and `synths.json`; both are committed, so playing needs no SuperCollider. The build is reproducible. Run `tests/run synths` after it.
+- `load_custom_synths` (`lib-synths.rb`) loads `compiled/` with `load_synthdefs` and enters each synth in `synths.json` into Sonic Pi's own registry (`SonicPi::Synths::BaseInfo`) as a `SonicPiSynth`. That puts it in `synth_names` (so in every dropdown and favorites list), BPM-scales its ADSR and parses note names, and `use_synth` still rejects a misspelt name. No playback code knows the difference. It never replaces an entry that is not its own, and any failure logs and registers nothing.
+- **One interface for all of them, Sonic Pi's**: `note amp pan attack decay sustain release attack_level decay_level sustain_level env_curve out_bus`, and the same defaults as Sonic Pi's synths. Sonic Pi sends a synth only the opts a call gives, so a default in the SynthDef that differs from the registry's would change the sound silently; `synths.json` carries the compiled defaults into the registry so the two cannot disagree.
+- **No look-ahead, no tails, no gates.** `Limiter` and `CompanderD` delay the whole note by 10 ms against the drums; a delay-line voice (`CombN`, a waveguide) sounds one period late unless the dry exciter is added; a built-in reverb is cut off when the envelope frees the synth; a gated envelope never ends, because Sonic Pi never releases a gate. Each synth's `gain` was set against Sonic Pi's own synths at the same notes.
+- `osc_monitor.rb` does `require 'json'`. Sonic Pi only has `JSON` as a side effect of loading multi_json, which a headless Sonic Pi did not do.
 
 ## Effects Chain
 

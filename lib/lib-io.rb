@@ -11,8 +11,22 @@
 eval_file get(:lib_path) + 'lib-defaults.rb'
 
 define :initJSON do |file_name|
-    data = readJSON(file_name)
-    return ensure_defaults(data)
+    data = ensure_defaults(readJSON(file_name))
+    report_missing_synths(data, file_name)
+    return data
+end
+
+# Tells the tablet about each synth ensure_defaults had to swap, so a missing
+# synth is a message rather than a different sound nobody can explain mid-set.
+define :report_missing_synths do |data, file_name|
+    %w[solo bass chord].each do |section|
+        next unless data[section].key?('_missing_synth')
+        asked = data[section]['_missing_synth']
+        playing = data[section][inst_name_key(section)]
+        text = "#{File.basename(file_name.to_s)}: no #{section} synth called #{asked.to_s.empty? ? '(none)' : asked}, playing #{playing}"
+        puts text
+        osc_ctrl "/NOTIFY", "triangle-exclamation", text
+    end
 end
 
 # read from JSON file and return parsed hash
@@ -78,7 +92,11 @@ define :load_config do |file_name|
   begin
     data = readJSON(file_name)
     problem = config_problem(data)
-    return ensure_defaults(data) unless problem
+    unless problem
+      data = ensure_defaults(data)
+      report_missing_synths(data, file_name)
+      return data
+    end
   rescue JSON::ParserError
     problem = "not valid JSON"
   rescue StandardError => e

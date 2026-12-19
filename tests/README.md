@@ -25,8 +25,9 @@ needs that line again, and so does any change to `tests/pre-commit`.
 
 The Ruby tests load the real `lib/*.rb` outside Sonic Pi. [`helper.rb`](helper.rb)
 stands in for the parts of Sonic Pi's API the code reaches (`define`,
-`get`/`set`, the sample listings, `osc_send`) and captures what would be sent to
-the UI. So they catch logic errors and crashes in the real code. They cannot
+`get`/`set`, the sample listings, `osc_send`, `load_synthdefs`) and captures
+what would be sent to the UI. Sonic Pi's synth registry is the real one, loaded
+from the app, so `synth_names` is what Sonic Pi itself would list. So they catch logic errors and crashes in the real code. They cannot
 catch timing or sound problems, or how the UI renders: those still need Sonic Pi
 and the tablet.
 
@@ -36,6 +37,7 @@ and the tablet.
 | `test_panes.rb` | Pagination loses nothing; labels survive the trip to the UI; the flat-or-three-panes rule; Favorites first in the group pane; how pack indexes are cached |
 | `test_packs.rb` | Every installed pack: grouping, files, credit files, pane rule, attribution export, and that no page sent to the UI nears a UDP datagram |
 | `test_dice.rb` | The dice pool is resolved and never empty, saved and loaded correctly, kept current by the UI, and the real `play_drum` rolls on every active beat |
+| `test_synths.rb` | The custom synths: manifest and compiled files agree, no name clashes with a built-in, each registers as an ordinary Sonic Pi synth (dropdowns, BPM scaling, defaults) without displacing one, any failure registers nothing, and a config naming a synth that is not there plays a built-in and says so |
 | `test_names.rb` | No function is defined twice, and none uses a name Sonic Pi already has |
 | `test_index.py` | The indexer's file-name rule across every pack's id format, the shared-prefix strip, and every installed pack's `index.json` against its files |
 | `test_fetch.py` | Every way a download can stop, then a resume that reproduces the file byte for byte (offline: a fake server stands in for S3) |

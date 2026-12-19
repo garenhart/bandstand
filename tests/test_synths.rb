@@ -1,0 +1,147 @@
+# Custom synths (synthdefs/): that what synths.scd built agrees with what
+# synths.json says, that lib-synths enters each in Sonic Pi's real synth
+# registry exactly as Sonic Pi's own are entered, and that a config naming a
+# synth this Sonic Pi lacks still loads. The sound itself cannot be checked
+# here: synths.scd's comments record how each was measured.
+require_relative "helper"
+
+SYNTH_DIR = ROOT + "synthdefs/"
+MANIFEST = JSON.parse(File.read(SYNTH_DIR + "synths.json"))["synths"]
+NAMES = MANIFEST.map { |s| s["name"] }
+BUILTIN_SYNTHS = SonicPi::Synths::BaseInfo.all_synths.dup # before any registering
+
+# Sonic Pi's standard synth opts, which every custom synth takes, and out_bus,
+# which Sonic Pi adds to every trigger to route the synth through FX.
+STANDARD = %w[note amp pan attack decay sustain release
+              attack_level decay_level sustain_level env_curve]
+
+# A compiled SynthDef file (SuperCollider's SynthDef2 format, big-endian), read
+# as far as its controls: [the SynthDef's name, {control => default}].
+def read_synthdef(path)
+  d = File.binread(path)
+  pos = 0
+  take = lambda { |n| s = d.byteslice(pos, n); pos += n; s }
+  int = lambda { take.(4).unpack1("N") }
+  pstring = lambda { take.(take.(1).unpack1("C")) }
+  return nil unless take.(4) == "SCgf" && int.() == 2
+  take.(2)                                  # number of SynthDefs in the file
+  name = pstring.()
+  take.(4 * int.())                         # constants
+  values = take.(4 * int.()).unpack("g*")   # every control's default
+  controls = Array.new(int.()) { [pstring.(), values[int.()]] }.to_h
+  [name, controls]
+end
+
+def info(name); SonicPi::Synths::BaseInfo.get_info(name); end
+
+section "synths.scd built exactly what synths.json lists" do
+  compiled = Dir[SYNTH_DIR + "compiled/*.scsyndef"].map { |f| File.basename(f) }.sort
+  check("each synth is listed once", NAMES.uniq.length == NAMES.length, true)
+  check("every listed synth has its compiled file",
+        NAMES.reject { |n| compiled.include?("bandstand-#{n}.scsyndef") }, [])
+  check("no compiled file is left from a synth no longer listed",
+        compiled - NAMES.map { |n| "bandstand-#{n}.scsyndef" }, [])
+  check("every synth names a title, a credit, its source and a description",
+        MANIFEST.reject { |s| %w[title credit source doc].all? { |k| s[k].to_s.strip != "" } }.map { |s| s["name"] }, [])
+  MANIFEST.each do |s|
+    def_name, controls = read_synthdef(SYNTH_DIR + "compiled/bandstand-#{s['name']}.scsyndef")
+    check("#{s['name']}: the file holds SynthDef bandstand-#{s['name']}", def_name, "bandstand-#{s['name']}")
+    check("#{s['name']}: it takes exactly Sonic Pi's standard opts and out_bus",
+          (controls || {}).keys.sort, (STANDARD + ["out_bus"]).sort)
+    check("#{s['name']}: synths.json gives the file's own defaults",
+          (controls || {}).reject { |k, _| k == "out_bus" }, s["args"])
+  end
+end
+
+section "no custom synth shares a name with one of Sonic Pi's" do
+  # A clash is skipped at startup, so Sonic Pi's synth would quietly play in
+  # its place. This fails first, after a Sonic Pi update: rename ours.
+  check("Sonic Pi's own synths were found (#{BUILTIN_SYNTHS.length})", BUILTIN_SYNTHS.include?(:beep), true)
+  check("none of #{NAMES.length} custom names is taken", NAMES.map(&:to_sym) & BUILTIN_SYNTHS, [])
+end
+
+section "lib-synths enters them in Sonic Pi's own synth registry" do
+  registered = load_custom_synths(SYNTH_DIR)
+  check("load_custom_synths registers every listed synth", registered.sort, NAMES.sort)
+  check("it sends the compiled folder to the audio server", $synthdef_loads.last, File.join(SYNTH_DIR, "compiled"))
+  check("synth_names, which fills every synth dropdown, lists them all",
+        NAMES.map(&:to_sym) - synth_names.to_a, [])
+  check("Sonic Pi's own synths are all still listed", BUILTIN_SYNTHS - synth_names.to_a, [])
+  check("init_osc_synths sends them to the tablet",
+        (reset_osc; init_osc_synths; NAMES.reject { |n| sent("/synths").to_s.include?("\"#{n}\"") }), [])
+
+  beep = info(:beep)
+  beep_scaled = beep.bpm_scale_args.reject { |a| a.to_s.end_with?("slide") }.sort
+  NAMES.each do |n|
+    i = info(n)
+    next check("#{n} is in the registry", i, :an_entry) unless i
+    check("#{n}: plays SynthDef bandstand-#{n}", i.scsynth_name, "bandstand-#{n}")
+    check("#{n}: its ADSR is scaled to the BPM, as :beep's is", i.bpm_scale_args.sort, beep_scaled)
+    check("#{n}: note takes note names, as :beep's does", i.midi_args, beep.midi_args)
+    check("#{n}: decay_level follows sustain_level unless given",
+          i.arg_defaults[:decay_level], :sustain_level)
+    check("#{n}: its opts are Sonic Pi's standard set",
+          i.arg_defaults.keys.map(&:to_s).sort, STANDARD.sort)
+  end
+
+  count = synth_names.to_a.length
+  load_custom_synths(SYNTH_DIR)
+  check("registering again (Bandstand run twice) adds nothing", synth_names.to_a.length, count)
+end
+
+section "a clash never replaces Sonic Pi's synth" do
+  clash = MANIFEST.first.merge("name" => "beep")
+  check("a custom synth named beep is skipped", register_custom_synths([clash]), [])
+  check(":beep still plays Sonic Pi's", info(:beep).scsynth_name, "sonic-pi-beep")
+end
+
+section "load_custom_synths degrades instead of raising" do
+  fake = MANIFEST.first.merge("name" => "zz_never_loaded")
+  dir = File.join(TMP, "synths-ok/")
+  FileUtils.mkdir_p(dir + "compiled")
+  File.write(dir + "synths.json", JSON.generate("synths" => [fake]))
+
+  check("no synthdefs folder: nothing registered", load_custom_synths(File.join(TMP, "nowhere/")), [])
+  bad = File.join(TMP, "synths-bad/")
+  FileUtils.mkdir_p(bad + "compiled")
+  File.write(bad + "synths.json", "{ not json")
+  check("a broken synths.json: nothing registered", load_custom_synths(bad), [])
+
+  $synthdef_failure = "the audio server is rebooting"
+  check("the audio server refusing the load: nothing registered", load_custom_synths(dir), [])
+  $synthdef_failure = nil
+  check("so no synth is listed that the server does not have", known_synth?("zz_never_loaded"), false)
+  check("the same folder registers once the load succeeds", load_custom_synths(dir), ["zz_never_loaded"])
+  SonicPi::Synths::BaseInfo.get_all.delete(:zz_never_loaded)
+end
+
+section "a config naming a synth this Sonic Pi lacks still loads" do
+  default = JSON.parse(File.read(ROOT + "config/_default.json"))
+  missing = JSON.parse(JSON.generate(default))
+  missing["bass"]["synth"] = "no_such_synth"
+  missing["chord"]["synth"] = NAMES.first
+  path = File.join(TMP, "missing_synth.json")
+  File.write(path, JSON.generate(missing))
+
+  reset_osc
+  cfg = load_config(path)
+  check("Open loads it", cfg.is_a?(Hash), true)
+  check("its bass plays the default config's bass synth instead", cfg["bass"]["synth"], default["bass"]["synth"])
+  check("the tablet is told which synth was missing", sent_all("/NOTIFY").to_a.join(" ").include?("no_such_synth"), true)
+  check("a custom synth it names is kept", cfg["chord"]["synth"], NAMES.first)
+  check("Save writes the swap, never the note of it", compact_json(cfg).include?("_missing_synth"), false)
+
+  reset_osc
+  cfg = initJSON(path)
+  check("the startup load swaps it the same way", cfg["bass"]["synth"], default["bass"]["synth"])
+  check("and says so", sent_count("/NOTIFY"), 1)
+
+  reset_osc
+  cfg = load_config(ROOT + "config/_default.json")
+  check("a config whose synths all exist is left alone",
+        [cfg["solo"]["inst"], cfg["bass"]["synth"], cfg["chord"]["synth"]],
+        [default["solo"]["inst"], default["bass"]["synth"], default["chord"]["synth"]])
+  check("and raises no notification", sent_count("/NOTIFY"), 0)
+end
+
+finish

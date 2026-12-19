@@ -100,7 +100,25 @@ end
 def sample_buffer(p); Object.new.tap { |o| def o.onsets(s = 1); [0.0]; end }; end
 def sample_free(*); end
 def fx_names; []; end
-def synth_names; []; end
+
+# --- Sonic Pi's synth registry -------------------------------------------------
+# The real one, from Sonic Pi's own source: synth_names lists exactly the synths
+# that Sonic Pi has, and lib-synths registers custom synths into the very table
+# Sonic Pi reads. SONIC_PI_HOME points the log it opens on load at TMP, away
+# from ~/.sonic-pi.
+ENV["SONIC_PI_HOME"] = TMP
+FileUtils.mkdir_p(File.join(TMP, ".sonic-pi", "log"))
+$LOAD_PATH.unshift SP_RUBY_LIB
+require File.join(SP_RUBY_LIB, "sonicpi/synths/synthinfo")
+def synth_names; FakeRing.new(SonicPi::Synths::BaseInfo.all_synths.sort); end
+# Sonic Pi's load_synthdefs sends a folder to the audio server. Recorded here;
+# $synthdef_failure makes it raise, as it does while the server reboots.
+$synthdef_loads = []
+$synthdef_failure = nil
+def load_synthdefs(path)
+  raise $synthdef_failure if $synthdef_failure
+  $synthdef_loads << path
+end
 
 # --- OSC out: captured beneath osc_ctrl, so the real osc_ctrl runs ----------
 $osc = []
@@ -118,7 +136,7 @@ def parse_pairs(json)
 end
 
 # --- the libraries, in osc_monitor.rb's order (those the tests reach) -------
-%w[lib-util lib-io lib-fav lib-sample lib-state lib-osc lib-mon].each do |lib|
+%w[lib-util lib-io lib-fav lib-sample lib-state lib-osc lib-mon lib-synths].each do |lib|
   eval_file ROOT + "lib/#{lib}.rb"
 end
 

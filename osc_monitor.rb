@@ -15,6 +15,11 @@ use_arg_checks false
 
 #load libraries
 require 'date'
+# JSON parses every config and synthdefs/synths.json. Sonic Pi loads it only as
+# a side effect -- multi_json pulls it in the first time Sonic Pi itself uses
+# JSON -- and a Sonic Pi started without its window had not, so JSON.parse
+# failed there. Ask for it rather than rely on that.
+require 'json'
 
 # Use the ss_path variable from init.rb as the base path
 project_root = get(:ss_path)
@@ -44,6 +49,7 @@ eval_file lib_path + 'lib-osc.rb'
 eval_file lib_path + 'lib-dyn-live_loop.rb'
 eval_file lib_path + 'lib-chord-gen.rb'
 eval_file lib_path + 'lib-mon.rb'
+eval_file lib_path + 'lib-synths.rb'
 
 #require get(:sp_path)+"sonic-stage-lib/modes.rb" # Load extra scales and chord from separate file
 #ModeScales = Modes.scales
@@ -71,6 +77,10 @@ set :bass_rec, bass_rec
 set :chord_rec, chord_rec
 
 puts "CTRL", :ctrl_ip, :ctrl_port
+
+# Custom synths (synthdefs/): into the audio server and Sonic Pi's synth list
+# before the first config is read, so a config that names one finds it.
+load_custom_synths project_root + 'synthdefs/'
 
 cfg_def = "_default.json"
 cfgFile = config_path + cfg_def

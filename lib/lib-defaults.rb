@@ -26,6 +26,19 @@ define :ensure_defaults do |data|
             node['_dice_paths'] = dice_paths_for(node)
         end
     end
+    # A synth this Sonic Pi does not have -- a custom synth that failed to
+    # load, or a config from a newer Bandstand -- makes use_synth raise inside
+    # the live loop, which ends that instrument for the rest of the session.
+    # Swap it here instead, on the load path, for the default config's synth.
+    # '_missing_synth' records what was asked for, for report_missing_synths;
+    # like every '_' key it is never saved.
+    %w[solo bass chord].each do |section|
+        node = data[section]
+        key = inst_name_key(section)
+        next if known_synth?(node[key])
+        node['_missing_synth'] = node[key]
+        node[key] = fallback_synth(section)
+    end
     data
 end
 

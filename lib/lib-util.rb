@@ -260,6 +260,18 @@ define :inst_name_key do |inst|
   end
 end
 
+# Whether this Sonic Pi has a synth of that name: its own, or a custom synth
+# lib-synths registered. synth_names is a ring, hence to_a before include?.
+define :known_synth? do |name|
+  synth_names.to_a.include?(name.to_s.to_sym)
+end
+
+# The synth a solo, bass or chord section falls back to when its config names
+# one this Sonic Pi lacks: the one config/_default.json uses.
+define :fallback_synth do |section|
+  { 'solo' => 'piano', 'bass' => 'fm', 'chord' => 'piano' }[section]
+end
+
 # Returns ADSR envelope parameters as a hash
 define :adsr_opts do |adsr|
   { attack: adsr[0], attack_level: adsr[1], decay: adsr[2], decay_level: adsr[3],

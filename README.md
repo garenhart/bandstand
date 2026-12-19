@@ -5,6 +5,7 @@ A real-time music **performance system**. A touch/mouse UI drives a live Sonic P
 - 🎛️ Live control of instruments, effects, drum patterns, and tempo
 - 🔊 Real-time audio generation and playback in Sonic Pi
 - 🎹 MIDI input for live solo / bass / chord recording
+- 🎚️ Fifteen extra synths (basses, keys, pads, leads, mallets) beside Sonic Pi's own — no extra software needed
 - 🌈 Optional music-synced visuals in Processing
 - 💾 Save and recall complete arrangements as JSON configs
 - 🥁 Library of Congress sample packs for the drums — browse thousands of clips, roll a random favorite on every beat, and save the credits with the arrangement
@@ -56,6 +57,7 @@ bandstand/
 ├── osc_controller.js        # Open Stage Control custom module
 ├── osc_controller_theme.css # Open Stage Control theme
 ├── sample_packs.json        # the sample packs you can fetch (see step 5)
+├── synthdefs/               # the extra synths, ready to play (see synthdefs/README.md)
 ├── config/                  # arrangements (_default.json is loaded on start)
 ├── lib/                     # Sonic Pi libraries
 ├── scripts/                 # fetch_pack.py, index_samples.py and session-file tools
@@ -159,9 +161,11 @@ credit.
 | Port already in use | Make sure nothing else holds `7777` or `8000`. |
 | Loaded `osc_monitor.rb` directly and it errored | Always load **`bandstand.rb`** — the wrapper avoids a buffer overflow. |
 | Warning: *"… is not a config"* | You opened a JSON file that isn't an arrangement. Nothing changed and the current one keeps playing; pick a file from `config/`. |
+| Warning: *"… no bass synth called …, playing fm"* | The arrangement names a synth this Sonic Pi does not have, so a built-in one plays instead. If it is one of the extra synths, check the Sonic Pi log for a `custom synths` line saying why they did not load. |
 | A fetched pack is missing from the sample picker | Check `scripts/fetch_pack.py --list` shows the pack as `installed, indexed`, then run `bandstand.rb` again. |
 | A pack shows a single `(ungrouped)` row | The indexer did not recognise the pack's file names. Update your clone, run `scripts/index_samples.py <pack>`, then restart Sonic Pi. |
 
 ## License
 
-MIT
+MIT, except [`synthdefs/`](synthdefs/), which is GPL-3.0: its synths are adapted from
+[SCLOrkSynths](https://github.com/SCLOrkHub/SCLOrkSynths).
