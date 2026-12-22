@@ -14,6 +14,8 @@
      "args": {"note": 52.0, "amp": 1.0, "pan": 0.0, "attack": 0.0, "decay": 0.0, "sustain": 0.0, "release": 1.0, "attack_level": 1.0, "decay_level": -1.0, "sustain_level": 1.0, "env_curve": 1.0}},
     {"name": "reed_organ", "title": "Reed Organ", "role": "keys", "credit": "Nathan Ho", "source": "SCLOrkSynths/SynthDefs/organ/organReed.scd", "doc": "A buzzing reed organ, its resonance opening with the note.",
      "args": {"note": 52.0, "amp": 1.0, "pan": 0.0, "attack": 0.0, "decay": 0.0, "sustain": 0.0, "release": 1.0, "attack_level": 1.0, "decay_level": -1.0, "sustain_level": 1.0, "env_curve": 1.0}},
+    {"name": "tall_upright", "title": "Tall Upright", "role": "keys", "credit": "Bandstand", "source": "synthdefs/tall_upright.scd", "doc": "A very tall upright piano, close-miked: long bass strings, long sustain and dense overtones.",
+     "args": {"note": 52.0, "amp": 1.0, "pan": 0.0, "attack": 0.0, "decay": 0.0, "sustain": 0.0, "release": 1.0, "attack_level": 1.0, "decay_level": -1.0, "sustain_level": 1.0, "env_curve": 1.0}},
     {"name": "soft_pad", "title": "Soft Pad", "role": "pad", "credit": "Mike Hairston", "source": "SCLOrkSynths/SynthDefs/pads/apadMH.scd", "doc": "Two sines, one with vibrato, gently distorted, with a wandering tremolo.",
      "args": {"note": 52.0, "amp": 1.0, "pan": 0.0, "attack": 0.0, "decay": 0.0, "sustain": 0.0, "release": 1.0, "attack_level": 1.0, "decay_level": -1.0, "sustain_level": 1.0, "env_curve": 1.0}},
     {"name": "pwm_strings", "title": "PWM Strings", "role": "pad", "credit": "Nick Collins", "source": "SCLOrkSynths/SynthDefs/strings/prophet5pwmStrings.scd", "doc": "Prophet-5 style strings: two pulse waves with fast width modulation.",

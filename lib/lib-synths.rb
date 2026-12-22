@@ -80,7 +80,10 @@ define :custom_synth_info_class do
     def prefix; 'bandstand-'; end
     def introduced; SonicPi::Version.new(5, 0, 0); end
     def trigger_with_logical_clock?; true; end
-    def doc; "#{@spec['doc']} By #{@spec['credit']}, adapted for Bandstand."; end
+    def doc
+      return "#{@spec['doc']} Made for Bandstand." if @spec['source'].to_s.start_with?('synthdefs/')
+      "#{@spec['doc']} By #{@spec['credit']}, adapted for Bandstand."
+    end
 
     # synths.scd reads these from the compiled design, so they are the synth's
     # own defaults -- which matters, because Sonic Pi sends only the opts a

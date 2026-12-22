@@ -16,7 +16,8 @@ STANDARD = %w[note amp pan attack decay sustain release
               attack_level decay_level sustain_level env_curve]
 
 # A compiled SynthDef file (SuperCollider's SynthDef2 format, big-endian), read
-# as far as its controls: [the SynthDef's name, {control => default}].
+# as far as its UGens: [the SynthDef's name, {control => default},
+# [[UGen class, number of inputs]...]].
 def read_synthdef(path)
   d = File.binread(path)
   pos = 0
@@ -29,8 +30,18 @@ def read_synthdef(path)
   take.(4 * int.())                         # constants
   values = take.(4 * int.()).unpack("g*")   # every control's default
   controls = Array.new(int.()) { [pstring.(), values[int.()]] }.to_h
-  [name, controls]
+  ugens = Array.new(int.()) do
+    ugen = pstring.()
+    take.(1)                                # rate
+    inputs, outputs = int.(), int.()
+    take.(2 + 8 * inputs + outputs)         # special index, inputs, output rates
+    [ugen, inputs]
+  end
+  [name, controls, ugens]
 end
+
+# Sonic Pi 5's audio engine, SuperSonic, is one binary with every UGen built in.
+ENGINE = File.join(SONIC_PI_APP, "Contents/Resources/app/server/native/Sonic Pi - SuperSonic")
 
 def info(name); SonicPi::Synths::BaseInfo.get_info(name); end
 
@@ -44,12 +55,32 @@ section "synths.scd built exactly what synths.json lists" do
   check("every synth names a title, a credit, its source and a description",
         MANIFEST.reject { |s| %w[title credit source doc].all? { |k| s[k].to_s.strip != "" } }.map { |s| s["name"] }, [])
   MANIFEST.each do |s|
-    def_name, controls = read_synthdef(SYNTH_DIR + "compiled/bandstand-#{s['name']}.scsyndef")
+    def_name, controls, = read_synthdef(SYNTH_DIR + "compiled/bandstand-#{s['name']}.scsyndef")
     check("#{s['name']}: the file holds SynthDef bandstand-#{s['name']}", def_name, "bandstand-#{s['name']}")
     check("#{s['name']}: it takes exactly Sonic Pi's standard opts and out_bus",
           (controls || {}).keys.sort, (STANDARD + ["out_bus"]).sort)
     check("#{s['name']}: synths.json gives the file's own defaults",
           (controls || {}).reject { |k, _| k == "out_bus" }, s["args"])
+  end
+end
+
+section "every synth will run in Sonic Pi's audio engine" do
+  defs = MANIFEST.map { |s| [s["name"], read_synthdef(SYNTH_DIR + "compiled/bandstand-#{s['name']}.scsyndef")] }
+  # Sonic Pi's FX and mixer are stereo: a mono synth is panned, a stereo one
+  # balanced, and either writes two channels to out_bus.
+  defs.each do |n, (_, _, ugens)|
+    check("#{n}: writes two channels to out_bus", ugens.select { |u, _| u == "Out" }.map { |_, i| i - 1 }, [2])
+  end
+  # A UGen the engine lacks fails the whole synth there, though it builds and
+  # renders in SuperCollider: each UGen's name must be one of the engine's own.
+  if File.file?(ENGINE)
+    engine = File.binread(ENGINE)
+    used = defs.flat_map { |_, (_, _, ugens)| ugens.map(&:first) }.uniq.sort
+    check("its engine has every UGen the #{used.length} kinds used",
+          used.reject { |u| engine.include?("\0#{u}\0") }, [])
+    check("and a name it lacks would be caught", engine.include?("\0NoSuchUGen\0"), false)
+  else
+    skip "UGens against the engine: no SuperSonic in #{SONIC_PI_APP} (Sonic Pi before 5)"
   end
 end
 

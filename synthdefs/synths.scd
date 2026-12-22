@@ -12,9 +12,11 @@
 // From then on each is a synth like :piano or :fm -- in every synth dropdown,
 // played by the same use_synth/play/synth calls, its ADSR scaled to the BPM.
 //
-// LICENCE: GPL-3.0, see LICENSE in this folder. Every voice is adapted from
-// SCLOrkSynths (https://github.com/SCLOrkHub/SCLOrkSynths, GPL-3.0); each one
-// names its original author and file. Modified for Bandstand, December 2026:
+// LICENCE: GPL-3.0, see LICENSE in this folder. Every voice but tall_upright is
+// adapted from SCLOrkSynths (https://github.com/SCLOrkHub/SCLOrkSynths,
+// GPL-3.0); each one names its original author and file. tall_upright was made
+// for Bandstand and lives in tall_upright.scd, which audition.scd also plays
+// from a MIDI keyboard. Modified for Bandstand, December 2026:
 //
 // - One interface for all of them, Sonic Pi's own: note (a MIDI number), amp,
 //   pan, attack/decay/sustain/release with their levels, env_curve, out_bus.
@@ -40,6 +42,7 @@
 (
 var here = thisProcess.nowExecutingPath.dirname;
 var compiledDir = here +/+ "compiled";
+var piano = (here +/+ "tall_upright.scd").load;
 var entries = List.new;
 
 // Sonic Pi's shaped ADSR, as built in Sonic Pi's own beep.scd: a raw envelope
@@ -60,10 +63,12 @@ var audible = { |freqs| freqs < 18000 };
 var json = { |s| "\"" ++ s.asString.replace("\\", "\\\\").replace("\"", "\\\"") ++ "\"" };
 
 // One synth: Sonic Pi's interface around voice, a function
-// { |freq, env, dur| ... } that returns one channel. env is the ADSR envelope
-// (0..1, already applied to the output -- a voice uses it only to shape
-// something else, such as a filter), dur the note's ADSR length in seconds.
-// gain sets the level at amp: 1 to match Sonic Pi's built-in synths.
+// { |freq, env, dur, amp| ... } that returns one channel, which pan places, or
+// two (left, right), which pan balances as Sonic Pi does a stereo sample. env
+// is the ADSR envelope (0..1, already applied to the output -- a voice uses it
+// only to shape something else, such as a filter), dur the note's ADSR length
+// in seconds, amp the opt (already applied too; a piano strikes harder with
+// it). gain sets the level at amp: 1 to match Sonic Pi's built-in synths.
 var synth = { |name, title, role, credit, source, gain, doc, voice|
 	var def = SynthDef(("bandstand-" ++ name).asSymbol, {
 		var note = \note.ir(52);
@@ -76,13 +81,17 @@ var synth = { |name, title, role, credit, source, gain, doc, voice|
 		decay_level = Select.kr(decay_level |==| -1, [decay_level, sustain_level]);
 		env = EnvGen.kr(shapedAdsr.(attack, decay, sustain, release,
 			attack_level, decay_level, sustain_level, env_curve), doneAction: 2);
-		snd = voice.(note.midicps, env, attack + decay + sustain + release);
-		Out.ar(out_bus, Pan2.ar(snd * env * gain, pan, amp));
+		snd = voice.(note.midicps, env, attack + decay + sustain + release, amp);
+		Out.ar(out_bus, if (snd.size == 2) {
+			Balance2.ar(snd[0], snd[1], pan, amp * env * gain)
+		} {
+			Pan2.ar(snd * env * gain, pan, amp)
+		});
 	});
 	def.writeDefFile(compiledDir);
 	entries.add("    {\"name\": %, \"title\": %, \"role\": %, \"credit\": %, \"source\": %, \"doc\": %,\n     \"args\": {%}}".format(
 		json.(name), json.(title), json.(role), json.(credit),
-		json.("SCLOrkSynths/SynthDefs/" ++ source), json.(doc),
+		json.(if (source.beginsWith("synthdefs/")) { source } { "SCLOrkSynths/SynthDefs/" ++ source }), json.(doc),
 		def.allControlNames.reject { |c| c.name == \out_bus }
 			.collect { |c| json.(c.name) ++ ": " ++ c.defaultValue.asFloat }.join(", ")
 	));
@@ -210,6 +219,11 @@ synth.(\reed_organ, "Reed Organ", \keys, "Nathan Ho", "organ/organReed.scd", 10,
 		snd = snd + BPF.ar(snd, env.linexp(0, 1, 2442 * 0.82, 2442), 0.3);
 		BHiShelf.ar(snd, 1200, 1, 1)
 	});
+
+// A very tall upright piano, modelled: see tall_upright.scd.
+synth.(\tall_upright, "Tall Upright", \keys, "Bandstand", "synthdefs/tall_upright.scd", piano[\gain],
+	"A very tall upright piano, close-miked: long bass strings, long sustain and dense overtones.",
+	piano[\voice].(piano[\settings]));
 
 // ---------------------------------------------------------------- pads
 

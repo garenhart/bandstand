@@ -5,7 +5,7 @@ A real-time music **performance system**. A touch/mouse UI drives a live Sonic P
 - 🎛️ Live control of instruments, effects, drum patterns, and tempo
 - 🔊 Real-time audio generation and playback in Sonic Pi
 - 🎹 MIDI input for live solo / bass / chord recording
-- 🎚️ Fifteen extra synths (basses, keys, pads, leads, mallets) beside Sonic Pi's own — no extra software needed
+- 🎚️ Sixteen extra synths (a modelled upright piano, basses, keys, pads, leads, mallets) beside Sonic Pi's own — no extra software needed
 - 🌈 Optional music-synced visuals in Processing
 - 💾 Save and recall complete arrangements as JSON configs
 - 🥁 Library of Congress sample packs for the drums — browse thousands of clips, roll a random favorite on every beat, and save the credits with the arrangement
@@ -167,5 +167,5 @@ credit.
 
 ## License
 
-MIT, except [`synthdefs/`](synthdefs/), which is GPL-3.0: its synths are adapted from
+MIT, except [`synthdefs/`](synthdefs/), which is GPL-3.0: most of its synths are adapted from
 [SCLOrkSynths](https://github.com/SCLOrkHub/SCLOrkSynths).

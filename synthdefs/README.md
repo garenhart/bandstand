@@ -1,6 +1,6 @@
 # Custom synths
 
-Fifteen SuperCollider synths that Bandstand plays exactly like Sonic Pi's own.
+Sixteen SuperCollider synths that Bandstand plays exactly like Sonic Pi's own.
 They appear in every synth dropdown, can be favorited, take the same ADSR, amp,
 pan and fx, and their envelopes follow the BPM. A config names one the way it
 names a built-in: `"synth": "moog_bass"`.
@@ -10,7 +10,8 @@ names a built-in: `"synth": "moog_bass"`.
 | Bass | `moog_bass` | Three detuned saws through a Moog ladder filter, thickened by chorus |
 | | `fm_bass` | Sine FM with a feedback modulator and a sub an octave down: a bright attack that settles |
 | | `pluck_bass` | A plucked Karplus-Strong string, its filter following its own loudness |
-| Keys | `e_piano` | An electric piano from two pulse waves, darkening as each note fades |
+| Keys | `tall_upright` | A very tall upright piano, close-miked: long bass strings, long sustain and dense overtones |
+| | `e_piano` | An electric piano from two pulse waves, darkening as each note fades |
 | | `cheap_piano` | A hammered piano from three slightly detuned comb-filter strings |
 | | `harpsichord` | Two plucked strings an octave apart |
 | | `reed_organ` | A buzzing reed organ, its resonance opening with the note |
@@ -32,6 +33,8 @@ do.
 | Path | What |
 |------|------|
 | `synths.scd` | The source: every synth, and the build |
+| `tall_upright.scd` | The `tall_upright` piano and its settings, which `synths.scd` builds |
+| `audition.scd` | Plays `tall_upright` from a MIDI keyboard, every setting on a slider |
 | `compiled/bandstand-<name>.scsyndef` | What Sonic Pi loads (built from `synths.scd`, committed) |
 | `synths.json` | The list Sonic Pi registers, with each synth's controls and defaults (built, committed) |
 | `LICENSE` | GPL-3.0, which covers this folder |
@@ -56,6 +59,21 @@ Then restart Sonic Pi, which loads the compiled files once per session. The
 build is reproducible (the same source gives the same bytes), so an unchanged
 synth shows no diff.
 
+## Tuning the piano
+
+`tall_upright` is a model, not samples, and each of its settings (brightness,
+sustain, stiffness, aftersound, sympathetic strings, hammer noise, stereo
+width...) is a number in a table at the top of `tall_upright.scd`. To tune it
+by ear, open `audition.scd` in the SuperCollider IDE, click inside the outer
+parentheses and press Cmd-Return: a window puts every setting on a slider while
+you play a MIDI keyboard, sustain pedal included. **Print settings** writes the
+table to paste back into `tall_upright.scd`; then rebuild as above. The
+settings change how loud the piano is, so check its `gain`, beside the table,
+against Sonic Pi's `:piano` at the same notes and amp.
+
+Each `tall_upright` note costs about twice what one of Sonic Pi's `:hollow`
+notes does, so a long pedalled passage is the place to watch Sonic Pi's CPU.
+
 To add a synth, call `synth.(...)` in `synths.scd` with a `voice` function; the
 wrapper around it supplies Sonic Pi's controls and envelope. Keep to the rules
 at the top of the file — no look-ahead limiters or compressors, no built-in
@@ -78,9 +96,10 @@ From the same collection:
 
 ## Licence and credits
 
-GPL-3.0 (see `LICENSE`), unlike the rest of Bandstand. Every synth is adapted
-from [SCLOrkSynths](https://github.com/SCLOrkHub/SCLOrkSynths) by the Santa
-Clara Laptop Orchestra. The original designers are Nick Collins, Josh Mitchell,
+GPL-3.0 (see `LICENSE`), unlike the rest of Bandstand. `tall_upright` was made
+for Bandstand; every other synth is adapted from
+[SCLOrkSynths](https://github.com/SCLOrkHub/SCLOrkSynths) by the Santa Clara
+Laptop Orchestra. The original designers are Nick Collins, Josh Mitchell,
 jeff and James McCartney, Zé Craum, Nathan Ho, Mike Hairston and nicolaariutti;
 `synths.scd` names each synth's author and original file, and lists every change
 made for Bandstand.
