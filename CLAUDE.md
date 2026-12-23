@@ -2,6 +2,21 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Rule one: nothing may jeopardize performance
+
+Bandstand is played live. A late beat, a dropout or a frozen tablet mid-set is heard and cannot be taken back, so real-time performance comes before every convenience and feature, and is never traded away quietly.
+
+> **Notify-first rule.** Before any change that could cost performance in one of the three places below, **STOP and tell Garen first**: name the risk, give figures where it can be measured, and get explicit sign-off before going ahead.
+
+1. **Timing on Sonic Pi's audio thread** — `play_cue`, `play_drum`, `play_bass`/`play_chords`/`play_tonal_instrument`, the MIDI live loops, and `fx_chain` as called inside them. At risk from per-beat allocations, extra function calls, extra `get`/`set` (every `get` sleeps 1 ms in Sonic Pi 5, `wait_for_threads` in `event_history.rb`), and any I/O or `puts`.
+2. **Load on the audio engine (SuperSonic)** — every note is a synth on the server, and so is every fx entry, for as long as its block runs. At risk from a new or heavier synth (a `tall_upright` note costs about twice a `:hollow` one), longer sustains, releases or pedalled passages (more voices sounding at once), longer fx chains, and a config that moves a section onto a heavier synth. Measure CPU before and after — the audition window's readout, or timing an offline render with many voices held — and give the figures.
+3. **Message load on the tablet** — the Android tablet running Open Stage Control is the weakest link for anything OSC. At risk from more messages per beat or per gesture, bursts (sending faster without sending fewer), and large payloads (UDP's limit is about 64 KB). Cut the number of messages — send many values in one, as `/kick_beats_v` and `/bass_points` do — and confirm on the tablet, since a desktop absorbs bursts the tablet cannot.
+
+Where the cost falls:
+- **Critical path** — `play_cue`, `play_drum`, `play_bass`/`play_chords` (via `play_tonal_instrument`), and the MIDI live loops run on the audio thread. Minimize `get`/`set` calls, avoid unnecessary function calls and per-beat object allocation, and prefer hoisting stable values into locals before the loop over re-reading them each beat (the loop only needs to re-read fields that change live mid-loop, e.g. `on`/`amp`).
+- **Non-critical** — `live_loop :osc_monitor`, initialization, and all `init_osc_*` functions are event-driven or one-shot, so their cost does not touch the audio thread's timing. What they send still counts toward the tablet's load (3).
+- **Effects ordering** — the order of entries in `fx` arrays affects both latency and sound character; keep chains short in production configs.
+
 ## What This Project Is
 
 Bandstand is a real-time music performance system integrating three components via OSC (Open Sound Control):
@@ -114,7 +129,7 @@ Library of Congress [Citizen DJ](https://citizen-dj.labs.loc.gov) packs, listed 
 SuperCollider synths in `synthdefs/` (see its README): `tall_upright`, a modelled piano made for Bandstand, and the rest adapted from SCLOrkSynths. **That folder is GPL-3.0**, unlike the rest of the repo.
 
 - `synthdefs/synths.scd` is the source. Building it (`/Applications/SuperCollider.app/Contents/MacOS/sclang synthdefs/synths.scd`) writes `compiled/bandstand-<name>.scsyndef` and `synths.json`; both are committed, so playing needs no SuperCollider. The build is reproducible. Run `tests/run synths` after it.
-- `load_custom_synths` (`lib-synths.rb`) loads `compiled/` with `load_synthdefs` and enters each synth in `synths.json` into Sonic Pi's own registry (`SonicPi::Synths::BaseInfo`) as a `SonicPiSynth`. That puts it in `synth_names` (so in every synth list and favorites list, where `synth_choices` in `lib-osc.rb` puts a sliders icon before its label), BPM-scales its ADSR and parses note names, and `use_synth` still rejects a misspelt name. No playback code knows the difference. It never replaces an entry that is not its own, and any failure logs and registers nothing.
+- `load_custom_synths` (`lib-synths.rb`) loads `compiled/` with `load_synthdefs` and enters each synth in `synths.json` into Sonic Pi's own registry (`SonicPi::Synths::BaseInfo`) as a `SonicPiSynth`. That puts it in `synth_names` (so in every synth list and favorites list, where `synth_choices` in `lib-osc.rb` puts a sliders icon after its label), BPM-scales its ADSR and parses note names, and `use_synth` still rejects a misspelt name. No playback code knows the difference. It never replaces an entry that is not its own, and any failure logs and registers nothing.
 - **One interface for all of them, Sonic Pi's**: `note amp pan attack decay sustain release attack_level decay_level sustain_level env_curve out_bus`, and the same defaults as Sonic Pi's synths. Sonic Pi sends a synth only the opts a call gives, so a default in the SynthDef that differs from the registry's would change the sound silently; `synths.json` carries the compiled defaults into the registry so the two cannot disagree.
 - **No look-ahead, no tails, no gates.** `Limiter` and `CompanderD` delay the whole note by 10 ms against the drums; a delay-line voice (`CombN`, a waveguide) sounds one period late unless the dry exciter is added; a built-in reverb is cut off when the envelope frees the synth; a gated envelope never ends, because Sonic Pi never releases a gate. Each synth's `gain` was set against Sonic Pi's own synths at the same notes.
 - `tall_upright` lives in `tall_upright.scd`, its settings in a table there: `synths.scd` builds it with them, and `audition.scd` plays it from a MIDI keyboard in the SuperCollider IDE with every setting on a slider. A voice may return two channels (left, right), which the wrapper balances; the 15 mono ones are panned as before.
@@ -147,16 +162,6 @@ cfg = load_config(config_path + "test_config.json")  # nil, with a /NOTIFY, if i
 init_time_state cfg          # the state the live loops read
 init_osc_controls cfg, true  # true = also resend the synth, sample-group and fx lists
 ```
-
-## Performance
-
-Real-time audio is the top priority. Not all code has equal timing sensitivity:
-
-> **Notify-first rule.** Before making any change that touches the audio thread — `play_cue`, `play_drum`, `play_bass`/`play_chords`/`play_tonal_instrument`, the MIDI live loops, or `fx_chain` as called inside them — and that could affect timing (added per-beat allocations, extra `get`/`set`, any I/O or `puts`, longer effect chains), **STOP and tell Garen first.** Real-time audio is never silently traded for convenience or features: call out the risk and get explicit sign-off before proceeding.
-
-- **Critical path** — `play_cue`, `play_drum`, `play_bass`/`play_chords` (via `play_tonal_instrument`), and the MIDI live loops run on the audio thread. Minimize `get`/`set` calls, avoid unnecessary function calls and per-beat object allocation, and prefer hoisting stable values into locals before the loop over re-reading them each beat (the loop only needs to re-read fields that change live mid-loop, e.g. `on`/`amp`).
-- **Non-critical** — `live_loop :osc_monitor`, initialization, and all `init_osc_*` functions are event-driven or one-shot; overhead there has no timing impact.
-- **Effects ordering** — the order of entries in `fx` arrays affects both latency and sound character; keep chains short in production configs.
 
 ## Conventions
 
