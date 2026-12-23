@@ -7,6 +7,16 @@ require_relative "helper"
 def pairs_of(n); (1..n).map { |i| ["item #{i}", "v#{i}"] }; end
 def without_arrows(page); page.reject { |_, v| pane_arrow?(v) }; end
 
+# The css of a widget in the Open Stage Control session, by id ("" if absent).
+def session_css(id, node = ($session ||= JSON.parse(File.read(ROOT + "osc_controller.json"))))
+  case node
+  when Hash then return node['css'].to_s if node['id'] == id
+                 node.each_value { |c| r = session_css(id, c); return r if r }
+  when Array then node.each { |c| r = session_css(id, c); return r if r }
+  end
+  node.equal?($session) ? "" : nil
+end
+
 # A made-up pack index: recs recordings of per clips each, in one folder "f".
 def fake_pack(name, recs, per)
   items = (1..recs).map { |r| { 'id' => "rec#{r}_x#{r}", 'label' => "Rec #{r}",
@@ -97,6 +107,57 @@ section "group pane: Favorites first, then built-ins, then every pack folder" do
   check("tapping Favorites browses the favorites group", get(:kick_browse_group), :favorites)
   check("and lists the drum's favorites",
         without_arrows(parse_pairs(sent("/kick_inst_v"))).map(&:last), cfg['drums']['kick']['fav'])
+end
+
+section "group pane: each pack folder is marked with the custom icon, and only those" do
+  # Open Stage Control draws "^name" in a label as that icon. A made-up pack
+  # with a root folder and a subfolder, so this holds whatever is installed.
+  saved_smp, saved_idx = get(:smp_path), $bandstand_index
+  root = File.join(TMP, "samples-icon") + "/"
+  FileUtils.mkdir_p(root + "t-mark")
+  File.write(root + "t-mark/index.json", JSON.generate('folders' => {
+    "" => { 'count' => 1, 'items' => [] }, "f" => { 'count' => 1, 'items' => [] } }))
+  set :smp_path, root
+  $bandstand_index = {}
+  icon = " ^#{custom_icon}"
+  pairs = sample_group_pairs
+  check("the pack's folders end with the icon, after the label they always had",
+        pairs.select { |_, v| v.start_with?("t-mark") },
+        [["t-mark#{icon}", "t-mark"], ["t-mark: f#{icon}", "t-mark/f"]])
+  check("Favorites and Sonic Pi's groups carry no such icon",
+        pairs.reject { |_, v| v.start_with?("t-mark") }.select { |l, _| l.include?("^#{custom_icon}") }, [])
+  reset_osc; set :sample_groups_page, 0
+  init_osc_sample_groups
+  check("the icon survives the trip to the UI",
+        parse_pairs(sent("/sample_groups")).select { |_, v| v.start_with?("t-mark") }.map(&:first),
+        ["t-mark#{icon}", "t-mark: f#{icon}"])
+  set :smp_path, saved_smp; $bandstand_index = saved_idx
+
+  # The session's three group switches left-align their rows and push that icon,
+  # by its class, to the right edge. A bare "value i" rule would push the
+  # Favorites heart and the page arrows there too, taking their text along.
+  %w[kick snare cymbal].each do |d|
+    css = session_css("#{d}_inst_groups")
+    check("#{d}_inst_groups left-aligns its rows", css.include?("justify-content: flex-start"), true)
+    check("#{d}_inst_groups right-aligns the custom icon, and no other",
+          [css.include?("value i.fa-#{custom_icon} {"), css.include?("value i {")], [true, false])
+  end
+end
+
+section "recording and sample panes: rows sit left, long sample labels still clip at both ends" do
+  # A recording title cut at the right still reads from its start. A flat
+  # folder's sample label is "<recording> 001 @ 0:02": cut at the right, rows of
+  # one long-titled recording would all read the same. So the sample pane stays
+  # centred and a spacer after the label takes the room of one that fits.
+  %w[kick snare cymbal].each do |d|
+    check("#{d}_inst_items left-aligns its rows", session_css("#{d}_inst_items").include?("justify-content: flex-start"), true)
+    css = session_css("#{d}_inst")
+    check("#{d}_inst stays centred, so an overflowing label clips at both ends",
+          [css.include?("justify-content: center"), css.include?("flex-start")], [true, false])
+    spacer = css[/value:before \{[^}]*\}/].to_s
+    check("#{d}_inst has a spacer after the label that takes the spare room",
+          %w[content: order:\ 1 flex-grow:\ 1].map { |s| spacer.include?(s) }, [true, true, true])
+  end
 end
 
 section "pack indexes: a new pack shows on the next listing, a re-indexed one waits for a restart" do

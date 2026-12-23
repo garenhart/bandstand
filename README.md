@@ -135,8 +135,8 @@ stopped. Then run `bandstand.rb` again and the new pack appears in the sample
 picker. A pack that is **re-indexed** while Bandstand is running needs a Sonic Pi
 restart: each pack's index is read once per session.
 
-In each drum's sample picker the installed packs follow Sonic Pi's own groups:
-choose a pack folder, then a clip. A folder whose recordings each hold many
+In each drum's sample picker the installed packs follow Sonic Pi's own groups,
+each folder marked with a sliders icon: choose a pack folder, then a clip. A folder whose recordings each hold many
 clips adds a step between them: pick the recording first. The **dice**
 button plays a random favorite on every active beat.
 

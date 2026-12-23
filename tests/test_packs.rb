@@ -25,7 +25,7 @@ packs.each do |pack|
     clips = sample_flat_clips(sg)
     n, recs = clips.length, items.length
     section "#{pack}/#{folder}: #{n} clips in #{recs} recordings" do
-      check("listed in the group pane as \"#{short}: #{folder}\"", groups.include?("#{short}: #{folder}"), true)
+      check("listed in the group pane as \"#{short}: #{folder}\"", groups.include?("#{short}: #{folder} ^#{custom_icon}"), true)
       check("the index's count matches its clips", folder_clip_count(sg), n)
       check("no (ungrouped) recording -- the indexer knows its file names",
             items.any? { |i| i['label'] == "(ungrouped)" }, false)

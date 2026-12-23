@@ -26,9 +26,13 @@ define :init_osc_synths do
   osc_ctrl "/synths", "{#{synth_choices(synth_names)}}"
 end
 
-# The icon that marks a custom synth (synthdefs/) in the synth lists: a Font
-# Awesome 6 Free name, which Open Stage Control draws where a label has "^name".
-define :custom_synth_icon do
+# The icon that marks what Bandstand adds to Sonic Pi's own: a custom synth
+# (synthdefs/) in the synth lists, a sample pack folder in the drums' group
+# pane. A Font Awesome 6 Free name, which Open Stage Control draws where a
+# label has "^name". The group panes' css right-aligns it by its class,
+# fa-<name>, since Favorites and the page arrows carry icons that stay put:
+# change the three *_inst_groups widgets' css along with this.
+define :custom_icon do
   "sliders"
 end
 
@@ -39,7 +43,7 @@ end
 define :synth_choices do |names|
   names.map { |n|
     label = split_and_capitalize(n.to_s, "_")
-    label = "#{label} ^#{custom_synth_icon}" if custom_synth?(n)
+    label = "#{label} ^#{custom_icon}" if custom_synth?(n)
     "\"#{label}\": \"#{n}\""
   }.join(", ")
 end
@@ -224,6 +228,7 @@ end
 # followed by one entry per folder of each indexed custom pack
 # The group pane's entries as [label, value]. Built-in group labels keep the
 # capitalisation build_json_choices gave them, so their rows are unchanged.
+# A pack folder's label ends with custom_icon, as a custom synth's does.
 define :sample_group_pairs do
   # Favorites first. It is the row reached for most mid-set, and the list grows
   # by two rows with every pack installed: with four packs it is 27 rows, one
@@ -239,7 +244,7 @@ define :sample_group_pairs do
     idx['folders'].each_key do |folder|
       value = folder.empty? ? pack : "#{pack}/#{folder}"
       label = folder.empty? ? pack_name(pack) : "#{pack_name(pack)}: #{folder}"
-      pairs << [label, value]
+      pairs << ["#{label} ^#{custom_icon}", value]
     end
   end
   pairs

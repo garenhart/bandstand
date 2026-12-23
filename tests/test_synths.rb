@@ -123,7 +123,7 @@ end
 section "the synth lists mark each custom synth with an icon" do
   # Open Stage Control draws "^name" in a label as that icon. The value, which
   # is what the tablet sends back when a synth is picked, stays the bare name.
-  icon = " ^#{custom_synth_icon}"
+  icon = " ^#{custom_icon}"
   label = lambda { |n| split_and_capitalize(n, "_") }
   pairs = (reset_osc; init_osc_synths; parse_pairs(sent("/synths")))
   check("the /synths list is valid JSON, one entry per synth", pairs.length, synth_names.to_a.length)
