@@ -40,10 +40,6 @@
     --color-text-on: darkorange;
 }
 
-.gh-popup {
-    opacity: 0.8;
-}
-
 .gh-synth-list{
     --scrollbar-size: 40rem;
     --color-scrollbar: darkorange;
@@ -57,19 +53,15 @@
     border-radius: 5px;
 }
 
-/* Modal popup opacity classes (applied via :host { class: X }) */
-:host(.gh-modal-inst) .popup {
-    opacity: 0.9;
+/* Popup opacity, by the class a modal's css puts on its container
+   (:host { class: X }); the popup is the container's child. A theme is
+   plain page CSS, where :host(...) matches nothing: name the class. */
+.gh-modal-inst > .popup {
+    opacity: 0.8;
 }
 
-:host(.gh-modal-reset) .popup {
+.gh-modal-reset > .popup {
     opacity: 0.95;
-}
-
-/* ADSR overlay multixy widget */
-:host(.gh-adsr-overlay) {
-    background: transparent;
-    z-index: 10000;
 }
 
 /* ============================================================

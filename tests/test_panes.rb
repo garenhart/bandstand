@@ -160,6 +160,21 @@ section "recording and sample panes: rows sit left, long sample labels still cli
   end
 end
 
+section "instrument popups are see-through, so the tracks under them show" do
+  # Each modal's css gives its container a class, and the theme sets the popup's
+  # opacity by that class. The theme is plain page css: a :host(...) rule there
+  # matches nothing, which is how this was once lost without anyone noticing.
+  theme = File.read(ROOT + "osc_controller_theme.css")
+  rule = theme[/^\.gh-modal-inst > \.popup \{[^}]*\}/].to_s
+  opacity = rule[/opacity:\s*([\d.]+)/, 1].to_f
+  check("the theme sets the popup's opacity by the plain class", opacity > 0 && opacity < 1, true)
+  check("the theme has no :host(...) rule, which page css never matches",
+        theme.gsub(%r{/\*.*?\*/}m, "").include?(":host("), false)
+  modals = %w[kick snare cymbal bass chord solo].map { |i| "modal_#{i}_inst" }
+  check("every instrument modal carries the class",
+        modals.reject { |m| session_css(m).include?("class: gh-modal-inst") }, [])
+end
+
 section "pack indexes: a new pack shows on the next listing, a re-indexed one waits for a restart" do
   saved_smp, saved_idx = get(:smp_path), $bandstand_index
   root = File.join(TMP, "samples") + "/"

@@ -34,7 +34,7 @@ and the tablet.
 | File | Covers |
 |------|--------|
 | `test_config.rb` | Every config in `config/` loads; anything else given to Open is refused with a `/NOTIFY` instead of raising; the real Open branch of `osc_monitor.rb` changes nothing when it refuses |
-| `test_panes.rb` | Pagination loses nothing; labels survive the trip to the UI; the flat-or-three-panes rule; Favorites first in the group pane; how pack indexes are cached |
+| `test_panes.rb` | Pagination loses nothing; labels survive the trip to the UI; the flat-or-three-panes rule; Favorites first in the group pane, pack folders marked with the custom icon; how pack indexes are cached; the session and theme css the panes and instrument popups rely on |
 | `test_packs.rb` | Every installed pack: grouping, files, credit files, pane rule, attribution export, and that no page sent to the UI nears a UDP datagram |
 | `test_dice.rb` | The dice pool is resolved and never empty, saved and loaded correctly, kept current by the UI, and the real `play_drum` rolls on every active beat |
 | `test_synths.rb` | The custom synths: manifest and compiled files agree, each writes stereo using only UGens Sonic Pi's engine has, no name clashes with a built-in, each registers as an ordinary Sonic Pi synth (dropdowns, BPM scaling, defaults) without displacing one, any failure registers nothing, and a config naming a synth that is not there plays a built-in and says so |
