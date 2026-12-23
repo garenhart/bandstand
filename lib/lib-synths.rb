@@ -62,6 +62,14 @@ define :register_custom_synths do |specs|
   }.compact
 end
 
+# Whether Sonic Pi plays name with one of our synths: false for its own, and
+# for a name it does not know. Our entries are the ones whose SynthDef is named
+# bandstand-..., the same test register_custom_synths makes.
+define :custom_synth? do |name|
+  held = SonicPi::Synths::BaseInfo.get_all[name.to_s.to_sym]
+  !!held && held.scsynth_name.to_s.start_with?('bandstand-')
+end
+
 # The class of a custom synth's registry entry. Sonic Pi has one class per
 # synth; one class serves all of these, reading the particulars from the
 # manifest entry it is given. Subclassing SonicPiSynth is what lists it in

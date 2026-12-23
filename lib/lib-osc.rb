@@ -18,12 +18,29 @@ end
 define :init_osc_synths_fav_inst do |cfg, inst|
   root = cfg_inst_root(cfg, inst)
   fav = root['fav'] || []
-  osc_ctrl "/synths_fav_#{inst}", "{#{build_json_choices(fav)}}"
+  osc_ctrl "/synths_fav_#{inst}", "{#{synth_choices(fav)}}"
 end
 
 # populates osc variable with the list of SPi synth names
 define :init_osc_synths do
-  osc_ctrl "/synths", "{#{build_json_choices(synth_names)}}"
+  osc_ctrl "/synths", "{#{synth_choices(synth_names)}}"
+end
+
+# The icon that marks a custom synth (synthdefs/) in the synth lists: a Font
+# Awesome 6 Free name, which Open Stage Control draws where a label has "^name".
+define :custom_synth_icon do
+  "sliders"
+end
+
+# A synth list's entries, as build_json_choices gives them, except that a
+# custom synth's label starts with its icon, setting it apart from Sonic Pi's
+# own. Only the label changes: the value sent back is still the synth's name.
+define :synth_choices do |names|
+  names.map { |n|
+    label = split_and_capitalize(n.to_s, "_")
+    label = "^#{custom_synth_icon} #{label}" if custom_synth?(n)
+    "\"#{label}\": \"#{n}\""
+  }.join(", ")
 end
 
 # ---------------------------------------------------------------------------

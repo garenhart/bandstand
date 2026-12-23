@@ -1,9 +1,9 @@
 # Custom synths
 
 Sixteen SuperCollider synths that Bandstand plays exactly like Sonic Pi's own.
-They appear in every synth dropdown, can be favorited, take the same ADSR, amp,
-pan and fx, and their envelopes follow the BPM. A config names one the way it
-names a built-in: `"synth": "moog_bass"`.
+They appear in every synth list, marked with a sliders icon, can be
+favorited, take the same ADSR, amp, pan and fx, and their envelopes follow the
+BPM. A config names one the way it names a built-in: `"synth": "moog_bass"`.
 
 | Role | Synth | Sound |
 |------|-------|-------|
