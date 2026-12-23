@@ -33,12 +33,13 @@ define :custom_synth_icon do
 end
 
 # A synth list's entries, as build_json_choices gives them, except that a
-# custom synth's label starts with its icon, setting it apart from Sonic Pi's
-# own. Only the label changes: the value sent back is still the synth's name.
+# custom synth's label ends with its icon, setting it apart from Sonic Pi's
+# own; the synth lists' css puts the icon at the right edge of the cell. Only
+# the label changes: the value sent back is still the synth's name.
 define :synth_choices do |names|
   names.map { |n|
     label = split_and_capitalize(n.to_s, "_")
-    label = "^#{custom_synth_icon} #{label}" if custom_synth?(n)
+    label = "#{label} ^#{custom_synth_icon}" if custom_synth?(n)
     "\"#{label}\": \"#{n}\""
   }.join(", ")
 end

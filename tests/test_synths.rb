@@ -123,15 +123,15 @@ end
 section "the synth lists mark each custom synth with an icon" do
   # Open Stage Control draws "^name" in a label as that icon. The value, which
   # is what the tablet sends back when a synth is picked, stays the bare name.
-  icon = "^#{custom_synth_icon} "
+  icon = " ^#{custom_synth_icon}"
   label = lambda { |n| split_and_capitalize(n, "_") }
   pairs = (reset_osc; init_osc_synths; parse_pairs(sent("/synths")))
   check("the /synths list is valid JSON, one entry per synth", pairs.length, synth_names.to_a.length)
   check("its values are synth_names, in order", pairs.map(&:last), synth_names.to_a.map(&:to_s))
-  check("exactly the custom synths' labels start with the icon",
-        pairs.select { |l, _| l.start_with?(icon) }.map(&:last).sort, NAMES.sort)
-  check("after the icon, a custom label reads as a built-in's would",
-        NAMES.reject { |n| pairs.to_h.key(n) == icon + label.(n) }, [])
+  check("exactly the custom synths' labels end with the icon",
+        pairs.select { |l, _| l.end_with?(icon) }.map(&:last).sort, NAMES.sort)
+  check("before the icon, a custom label reads as a built-in's would",
+        NAMES.reject { |n| pairs.to_h.key(n) == label.(n) + icon }, [])
   check("Sonic Pi's own keep their plain labels",
         %w[beep piano fm].map { |n| pairs.to_h.key(n) }, %w[beep piano fm].map(&label))
 
@@ -139,7 +139,7 @@ section "the synth lists mark each custom synth with an icon" do
   cfg["bass"]["fav"] = ["fm", NAMES.first]
   favs = (reset_osc; init_osc_synths_fav_inst(cfg, "bass"); parse_pairs(sent("/synths_fav_bass")))
   check("a favourites list marks its custom synths too",
-        favs, [[label.("fm"), "fm"], [icon + label.(NAMES.first), NAMES.first]])
+        favs, [[label.("fm"), "fm"], [label.(NAMES.first) + icon, NAMES.first]])
 
   check("custom_synth? takes a name as a string or a symbol",
         [custom_synth?(NAMES.first), custom_synth?(NAMES.first.to_sym)], [true, true])
